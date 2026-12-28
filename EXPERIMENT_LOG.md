@@ -265,3 +265,53 @@ Set: dev_draft, 60 contracts. Mean violation F1: **85.2%** (95% interval 81.3% t
 | nda-19 | 2 | 1 | 5 | 75.0% |
 | nda-20 | 23 | 2 | 5 | 88.3% |
 <!-- end -->
+
+## E4: majority vote (2026-12-28)
+
+The vote joins the three saved E2 runs, so it needs no new calls. The verdict with at least 2 of 3 votes wins. If all three differ, the check goes to review. The vote is compared with the mean of its three single runs. It costs three times as much as one run.
+
+The gain is too small, so a single E2 run stays the best version.
+
+### Decision: vote against single E2 runs
+
+<!-- e4_vs_e2 -->
+Set: comparison. New: e4_vote. Old: e2_run1, e2_run2, e2_run3. Decision: **drop**.
+
+| Check | Result | |
+|---|---|---|
+| Violation F1, points | +0.5 (95% interval -0.3 to +1.4) | fail |
+| Bootstrap samples with a gain | 88.9% | fail |
+| Violation recall, points | +0.3 | pass |
+| Accuracy, points | +0.4 | pass |
+| Violation precision, points | +0.7 | not a check |
+<!-- end -->
+
+### Comparison set
+
+<!-- e4_scores -->
+Set: comparison, 100 contracts. Mean violation F1: **83.6%** (95% interval 79.7% to 87.3%).
+
+| Run | F1 | Precision | Recall | Accuracy | Errors | Cost | Cost per check |
+|---|---|---|---|---|---|---|---|
+| e4_vote | 83.6% | 75.6% | 93.6% | 90.6% | 0 | $0.613 | $0.00036 |
+
+| Rule | Violations | Missed, per run | False alarms, per run | Accuracy |
+|---|---|---|---|---|
+| nda-1 | 20 | 2 | 13 | 82.0% |
+| nda-2 | 79 | 2 | 8 | 89.0% |
+| nda-3 | 2 | 1 | 1 | 91.0% |
+| nda-4 | 0 | 0 | 0 | 95.0% |
+| nda-5 | 2 | 0 | 5 | 90.0% |
+| nda-7 | 23 | 1 | 12 | 82.0% |
+| nda-8 | 0 | 0 | 0 | 99.0% |
+| nda-10 | 1 | 0 | 0 | 85.0% |
+| nda-11 | 1 | 1 | 0 | 97.0% |
+| nda-12 | 0 | 0 | 0 | 94.0% |
+| nda-13 | 0 | 0 | 0 | 96.0% |
+| nda-15 | 0 | 0 | 0 | 97.0% |
+| nda-16 | 1 | 1 | 0 | 91.0% |
+| nda-17 | 21 | 4 | 4 | 90.0% |
+| nda-18 | 0 | 0 | 0 | 93.0% |
+| nda-19 | 3 | 0 | 7 | 82.0% |
+| nda-20 | 49 | 1 | 11 | 88.0% |
+<!-- end -->

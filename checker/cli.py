@@ -6,7 +6,7 @@ from statistics import mean
 
 from . import data
 from .client import Ledger
-from .pipeline import read_rows, run
+from .pipeline import read_rows, run, vote
 from .score import compare, f1_interval, keep_checks, score, score_by_rule
 
 RUNS = data.ROOT / "runs"
@@ -73,6 +73,18 @@ def cmd_score(args):
             len({v.get(k, "error") for v in runs}) > 1 for k in gold)
     (RUNS / f"{args.out}.json").write_text(json.dumps(report, indent=1) + "\n")
     print(json.dumps({k: v for k, v in report.items() if k != "runs"}, indent=1))
+
+
+def cmd_vote(args):
+    """Join saved runs by majority vote. No API calls."""
+    runs = [read_rows(RUNS / f"{n}.jsonl") for n in args.runs]
+    if any(r.keys() != runs[0].keys() for r in runs) or not runs[0]:
+        raise SystemExit("The runs do not cover the same checks.")
+    rows = [vote([r[k] for r in runs]) for k in sorted(runs[0])]
+    (RUNS / f"{args.out}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    split = sum(len(set(r["votes"])) > 1 for r in rows)
+    review = sum(r["verdict"] == "needs_review" for r in rows)
+    print(f"{len(rows)} checks, {split} without full agreement, {review} sent to review")
 
 
 def cmd_compare(args):
@@ -164,6 +176,10 @@ def main():
     p.add_argument("--set", required=True)
     p.add_argument("--out", required=True)
     p.set_defaults(func=cmd_score)
+    p = sub.add_parser("vote", help="join saved runs by majority vote")
+    p.add_argument("runs", nargs="+")
+    p.add_argument("--out", required=True)
+    p.set_defaults(func=cmd_vote)
     p = sub.add_parser("compare", help="compare runs and apply the rule for keeping a change")
     p.add_argument("--new", nargs="+", required=True)
     p.add_argument("--old", nargs="+", required=True)

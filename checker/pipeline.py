@@ -1,6 +1,7 @@
 """Run one prompt over a set of contracts and save every answer as a JSONL row."""
 import json
 import threading
+from collections import Counter
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 
 from .client import ask
@@ -13,6 +14,21 @@ def read_rows(path):
         return {}
     rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
     return {(r["contract_id"], r["rule_id"]): r for r in rows}
+
+
+def vote(rows):
+    """Join the answers of several runs to one check. No majority means review."""
+    votes = [r["verdict"] for r in rows]
+    verdict, n = Counter(votes).most_common(1)[0]
+    if n <= len(rows) / 2:
+        verdict = "needs_review"
+    out = {"contract_id": rows[0]["contract_id"], "rule_id": rows[0]["rule_id"],
+           "verdict": verdict, "votes": votes, "model": rows[0]["model"],
+           "quote": next((r["quote"] for r in rows if r["verdict"] == verdict), "")}
+    for key in ("n_calls", "input_tokens", "cached_tokens", "output_tokens", "cost"):
+        out[key] = sum(r[key] for r in rows)
+    out["latency"] = max(r["latency"] for r in rows)  # the runs can go in parallel
+    return out
 
 
 def needs_answer(row):

@@ -124,6 +124,18 @@ def test_keep_rule_needs_every_check():
         assert not all(keep_checks({**good, **bad}).values())
 
 
+def test_vote():
+    def rows(*verdicts):
+        return [{"contract_id": 1, "rule_id": "nda-1", "verdict": v, "quote": f"q-{v}",
+                 "model": "m", "n_calls": 1, "input_tokens": 10, "cached_tokens": 5,
+                 "output_tokens": 2, "cost": 0.1, "latency": t} for t, v in enumerate(verdicts)]
+    out = pipeline.vote(rows("compliant", "violation", "violation"))
+    assert (out["verdict"], out["quote"], out["latency"]) == ("violation", "q-violation", 2)
+    assert out["cost"] == pytest.approx(0.3) and out["n_calls"] == 3
+    out = pipeline.vote(rows("compliant", "violation", "not_mentioned"))
+    assert (out["verdict"], out["quote"]) == ("needs_review", "")
+
+
 # Prompts
 
 def test_guides_cover_every_rule_and_only_add_text():
