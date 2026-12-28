@@ -6,6 +6,7 @@ import openai
 import pytest
 
 from checker import cli, client, data, pipeline, prompts
+from checker.quotes import Contract, check_answer, check_quote, damage
 from checker.score import compare, keep_checks, score
 
 GATES = {"e5_decided": False, "config_frozen": False, "holdout_approved": False}
@@ -154,6 +155,46 @@ def test_run_can_be_limited_to_some_checks(ledger, tmp_path):
     pipeline.run(api, ledger, "e1", "gpt-6-luna", "simple", dataset(), [1, 2],
                  tmp_path / "r.jsonl", only={(1, "nda-2"), (2, "nda-3")})
     assert len(api.prompts) == 2
+
+
+# Quotes
+
+TEXT = """3.1 The Recipient shall not copy any Confidential Infor-
+mation for five (5) years after the date of disclosure.
+7
+3.2 The Recipient may keep one archive copy of the documents for legal purposes."""
+
+
+def test_good_quotes_pass():
+    contract = Contract(TEXT)
+    for quote in ("The Recipient shall not copy any confidential information for five (5) years",
+                  "shall  not copy any\nConfidential Information",
+                  "The Recipient shall not copy any Confidential Information ... "
+                  "may keep one archive copy of the documents",
+                  "archive copy"):
+        assert check_quote(quote, contract) is None, quote
+
+
+def test_bad_quotes_fail():
+    contract = Contract(TEXT)
+    for quote in ("The Recipient shall copy any Confidential Information for five (5) years",
+                  "copy any Confidential Information for five (5) years",
+                  "The Recipient shall not copy any Confidential Information for five (6) years",
+                  "The Recipient shall not copy any Confidential Information for six (5) years",
+                  "The Recipient may share the information", ""):
+        assert check_quote(quote, contract), quote
+
+
+def test_missing_clause_needs_no_quote():
+    contract = Contract(TEXT)
+    assert check_answer("not_mentioned", "", contract) is None
+    assert check_answer("violation", "", contract) == "empty"
+
+
+def test_damage():
+    assert damage("shall not wait five (5) days") == [
+        ("negation", "shall  wait five (5) days"), ("number", "shall not wait six (5) days"),
+        ("number", "shall not wait five (6) days")]
 
 
 # Prompts

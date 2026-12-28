@@ -2,11 +2,13 @@
 import argparse
 import json
 import re
+from collections import Counter
 from statistics import mean
 
 from . import data
 from .client import Ledger
 from .pipeline import disagreements, escalate, read_rows, run, vote
+from .quotes import Contract, check_answer, check_quote, damage
 from .score import compare, f1_interval, keep_checks, score, score_by_rule
 
 RUNS = data.ROOT / "runs"
@@ -95,6 +97,66 @@ def cmd_escalate(args):
     print(f"{len(rows)} checks, {sum('decided_by' in r for r in rows)} decided by the strong model")
 
 
+def cmd_quotes(args):
+    """Check the quotes of saved runs, and send answers with a bad quote to review.
+
+    It also damages every good quote (a changed number or a removed negation) and counts how
+    many of these the check catches.
+    """
+    sets, dataset = data.contract_sets(), data.load_dataset()
+    gold = data.load_gold(dataset, sets[args.set], sets, data.read_json("gates.json"))
+    wanted = {c for c, _ in gold}
+    contracts = {d["id"]: Contract(d["text"]) for d in dataset["documents"] if d["id"] in wanted}
+    old, new, reasons = [], [], Counter()
+    made, caught, quoted, flagged = Counter(), Counter(), 0, 0
+    for name in args.runs:
+        rows = load_run(name, gold)
+        old.append({k: r["verdict"] for k, r in rows.items()})
+        new.append(dict(old[-1]))
+        for key, row in rows.items():
+            if row["verdict"] not in ("compliant", "violation"):
+                continue
+            contract = contracts[key[0]]
+            reason = check_answer(row["verdict"], row["quote"], contract)
+            correct = row["verdict"] == gold[key]
+            quoted += correct
+            if reason:
+                reasons[reason] += 1
+                flagged += correct
+                new[-1][key] = "needs_review"
+                continue
+            for kind, bad in damage(row["quote"]):
+                made[kind] += 1
+                caught[kind] += check_quote(bad, contract) is not None
+    result = compare(gold, new, old)
+    share = {k: caught[k] / made[k] for k in made}
+    checks = {"catch": min(share.values()) >= 0.95, "false_flags": flagged / quoted <= 0.02,
+              "f1_loss": result["gain"] >= -0.01 - 1e-9}
+    report = {"kind": "quotes", "set": args.set, "runs_checked": args.runs, "damaged": dict(made),
+              "caught": dict(caught), "caught_share": share, "correct_with_quote": quoted,
+              "correct_flagged": flagged, "flagged_share": flagged / quoted,
+              "flag_reasons": dict(reasons), "f1_after": mean(score(gold, v)["f1"] for v in new),
+              "recall_with_review": mean(score(gold, v)["recall_with_review"] for v in new),
+              **result, "checks": checks, "keep": all(checks.values())}
+    (RUNS / f"{args.out}.json").write_text(json.dumps(report, indent=1) + "\n")
+    print(json.dumps(report, indent=1))
+
+
+def render_quotes(r):
+    pct = lambda x: f"{100 * x:.1f}%"
+    passed = lambda name: "pass" if r["checks"][name] else "fail"
+    lines = [f"Set: {r['set']}. Runs: {', '.join(r['runs_checked'])}. "
+             f"Decision: **{'keep' if r['keep'] else 'drop'}**.", "",
+             "| Check | Result | |", "|---|---|---|"]
+    for kind, label in (("number", "changed number"), ("negation", "removed negation")):
+        lines.append(f"| Caught, {label} | {r['caught'][kind]} of {r['damaged'][kind]} "
+                     f"({pct(r['caught_share'][kind])}) | {passed('catch')} |")
+    return "\n".join(lines + [
+        f"| Correct answers sent to review | {r['correct_flagged']} of {r['correct_with_quote']} "
+        f"({pct(r['flagged_share'])}) | {passed('false_flags')} |",
+        f"| Violation F1, points | {100 * r['gain']:+.1f} | {passed('f1_loss')} |"])
+
+
 def cmd_compare(args):
     """Compare two sets of saved runs and apply the rule for keeping a change."""
     sets = data.contract_sets()
@@ -127,6 +189,8 @@ def render_compare(r):
 
 def render(report):
     """Turn a score or compare file into Markdown tables."""
+    if report.get("kind") == "quotes":
+        return render_quotes(report)
     if "checks" in report:
         return render_compare(report)
     pct = lambda x: f"{100 * x:.1f}%"
@@ -194,6 +258,11 @@ def main():
     p.add_argument("strong")
     p.add_argument("--out", required=True)
     p.set_defaults(func=cmd_escalate)
+    p = sub.add_parser("quotes", help="check the quotes of saved runs")
+    p.add_argument("runs", nargs="+")
+    p.add_argument("--set", required=True)
+    p.add_argument("--out", required=True)
+    p.set_defaults(func=cmd_quotes)
     p = sub.add_parser("compare", help="compare runs and apply the rule for keeping a change")
     p.add_argument("--new", nargs="+", required=True)
     p.add_argument("--old", nargs="+", required=True)
