@@ -315,3 +315,67 @@ Set: comparison, 100 contracts. Mean violation F1: **83.6%** (95% interval 79.7%
 | nda-19 | 3 | 0 | 7 | 82.0% |
 | nda-20 | 49 | 1 | 11 | 88.0% |
 <!-- end -->
+
+## E5: stronger model on disagreements (2026-12-28)
+
+`gpt-6.1-terra` answers only the checks where the three E2 runs did not all agree, with the same E2 prompt, one run. All other checks keep the vote. The plan compares this with the vote. The comparison with single E2 runs is extra information and is not used for the decision.
+
+The gain is too small, so a single E2 run stays the best version.
+
+### Decision: E5 against the vote
+
+<!-- e5_vs_e4 -->
+Set: comparison. New: e5_final. Old: e4_vote. Decision: **drop**.
+
+| Check | Result | |
+|---|---|---|
+| Violation F1, points | +0.9 (95% interval -1.0 to +2.7) | fail |
+| Bootstrap samples with a gain | 82.0% | fail |
+| Violation recall, points | -0.5 | pass |
+| Accuracy, points | +0.2 | pass |
+| Violation precision, points | +1.8 | not a check |
+<!-- end -->
+
+### Extra: E5 against single E2 runs
+
+<!-- e5_vs_e2 -->
+Set: comparison. New: e5_final. Old: e2_run1, e2_run2, e2_run3. Decision: **drop**.
+
+| Check | Result | |
+|---|---|---|
+| Violation F1, points | +1.4 (95% interval -0.0 to +2.9) | fail |
+| Bootstrap samples with a gain | 97.1% | pass |
+| Violation recall, points | -0.2 | pass |
+| Accuracy, points | +0.6 | pass |
+| Violation precision, points | +2.4 | not a check |
+<!-- end -->
+
+### Comparison set
+
+<!-- e5_scores -->
+Set: comparison, 100 contracts. Mean violation F1: **84.5%** (95% interval 80.4% to 88.2%).
+
+| Run | F1 | Precision | Recall | Accuracy | Errors | Cost | Cost per check |
+|---|---|---|---|---|---|---|---|
+| e5_final | 84.5% | 77.4% | 93.1% | 90.9% | 0 | $0.813 | $0.00048 |
+
+| Rule | Violations | Missed, per run | False alarms, per run | Accuracy |
+|---|---|---|---|---|
+| nda-1 | 20 | 2 | 12 | 83.0% |
+| nda-2 | 79 | 2 | 7 | 90.0% |
+| nda-3 | 2 | 1 | 1 | 91.0% |
+| nda-4 | 0 | 0 | 0 | 95.0% |
+| nda-5 | 2 | 0 | 5 | 89.0% |
+| nda-7 | 23 | 2 | 10 | 82.0% |
+| nda-8 | 0 | 0 | 0 | 99.0% |
+| nda-10 | 1 | 0 | 0 | 87.0% |
+| nda-11 | 1 | 1 | 0 | 97.0% |
+| nda-12 | 0 | 0 | 0 | 94.0% |
+| nda-13 | 0 | 0 | 0 | 96.0% |
+| nda-15 | 0 | 0 | 0 | 96.0% |
+| nda-16 | 1 | 1 | 0 | 90.0% |
+| nda-17 | 21 | 5 | 1 | 92.0% |
+| nda-18 | 0 | 0 | 0 | 92.0% |
+| nda-19 | 3 | 0 | 8 | 83.0% |
+| nda-20 | 49 | 0 | 11 | 89.0% |
+<!-- end -->

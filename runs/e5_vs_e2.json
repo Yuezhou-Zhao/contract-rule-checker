@@ -1,0 +1,27 @@
+{
+ "set": "comparison",
+ "new": [
+  "e5_final"
+ ],
+ "old": [
+  "e2_run1",
+  "e2_run2",
+  "e2_run3"
+ ],
+ "gain": 0.014050974796744109,
+ "low": -0.000462967900474176,
+ "high": 0.028651244644364082,
+ "share_positive": 0.9709,
+ "change": {
+  "precision": 0.02423705000477594,
+  "recall": -0.0016501650165016146,
+  "accuracy": 0.006470588235294117
+ },
+ "checks": {
+  "f1_gain": false,
+  "bootstrap": true,
+  "recall": true,
+  "accuracy": true
+ },
+ "keep": false
+}
