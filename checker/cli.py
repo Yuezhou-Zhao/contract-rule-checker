@@ -1,8 +1,11 @@
-"""Command line: split, run, score, log."""
+"""Command line: check one contract, and run and score the experiments."""
 import argparse
 import json
+import os
 import re
+import tempfile
 from collections import Counter
+from pathlib import Path
 from statistics import mean
 
 from . import data, freeze
@@ -12,8 +15,8 @@ from .quotes import Contract, check_answer, check_quote, damage, with_quote_chec
 from .score import compare, f1_interval, keep_checks, score, score_by_rule
 
 RUNS = data.ROOT / "runs"
-# The extra E1 run has its own limit here, because client.py is frozen.
-LIMITS = {**STEP_LIMITS, "e1_confirmation": 1.00}
+# These steps have their limits here, because client.py is frozen.
+LIMITS = {**STEP_LIMITS, "e1_confirmation": 1.00, "check": 1.00}
 
 
 def cmd_split(args):
@@ -24,6 +27,46 @@ def cmd_split(args):
 def cmd_freeze(args):
     freeze.write()
     print((data.ROOT / "freeze.json").read_text())
+
+
+def check_text(api, ledger, text, rules):
+    """Check one contract with the frozen version. Returns one row per rule, in rule order."""
+    dataset = {"documents": [{"id": 0, "text": text}], "labels": rules}
+    with tempfile.TemporaryDirectory() as folder:
+        rows = run(api, ledger, "check", freeze.MODEL, freeze.PROMPT, dataset, [0],
+                   Path(folder) / "answers.jsonl")
+    contract, out = Contract(text), []
+    for rule_id, rule in rules.items():
+        row = rows[0, rule_id]
+        out.append({"rule_id": rule_id, "rule": rule["title"], "verdict": row["verdict"],
+                    "quote": row["quote"], "cost": row["cost"],
+                    "review": row["verdict"] == "error"
+                    or bool(check_answer(row["verdict"], row["quote"], contract))})
+    return out
+
+
+def render_check(rows):
+    lines = []
+    for r in rows:
+        lines.append(f"{r['verdict']:<14} {r['rule']}{'  [needs review]' if r['review'] else ''}")
+        if r["quote"]:
+            lines.append(f"{'':<14} > {' '.join(r['quote'].split())}")
+    return "\n".join(lines + ["", f"{len(rows)} rules, {sum(r['review'] for r in rows)} for "
+                              f"review, ${sum(r['cost'] for r in rows):.4f}"])
+
+
+def cmd_check(args):
+    """Check a contract from a plain text file."""
+    import openai
+    text = Path(args.file).read_text(encoding="utf-8")
+    if not text.strip():
+        raise SystemExit("The file is empty.")
+    if not os.environ.get("OPENAI_API_KEY"):
+        raise SystemExit("Set OPENAI_API_KEY first.")
+    api = openai.OpenAI(max_retries=0, timeout=180)
+    ledger = Ledger(RUNS / "ledger.sqlite", step_limits=LIMITS)
+    rows = check_text(api, ledger, text, data.read_json("rules/rules.json"))
+    print(json.dumps(rows, indent=1) if args.json else render_check(rows))
 
 
 def cmd_run(args):
@@ -354,8 +397,8 @@ def render_headline(summary, quotes):
     kinds = [f"{quotes['caught'][k]:,} of {quotes['damaged'][k]:,} {label}" for k, label in
              (("number", "changed numbers"), ("negation", "removed negations"))]
     return "\n".join([
-        f"- **Accuracy up from {pct(old['accuracy'])} to {pct(new['accuracy'])}** against the first "
-        "step of my earlier internship auditor, on the same contracts.",
+        f"- **Accuracy up from {pct(old['accuracy'])} to {pct(new['accuracy'])}** against the "
+        "contract auditor from my internship (its first step), on the same contracts.",
         f"- **About one fifth of the cost, with the same model:** "
         f"${new['cost_per_contract']:.4f} per contract, down from about ${mean((low, high)):.3f}.",
         f"- **A quote check without a model caught {100 * min(quotes['caught_share'].values()):.0f}% "
@@ -369,7 +412,7 @@ def render_result(summary):
     pts = lambda x: f"{100 * x:+.1f}"
     s = summary["sets"]["confirmation"]
     old, new = s["reference"], s["v2_final"]
-    lines = ["| | Auditor, first step | v2 | Difference (95% interval) |", "|---|---|---|---|"]
+    lines = ["| | Earlier auditor | v2 | Difference (95% interval) |", "|---|---|---|---|"]
     for key, label in (("accuracy", "Accuracy"), ("f1", "Violation F1"),
                        ("precision", "Violation precision"), ("recall", "Violation recall")):
         d, low, high = s["difference"][key]
@@ -381,6 +424,27 @@ def render_result(summary):
     lines.append(f"| Cost per contract | ${low:.4f} to ${high:.4f} | "
                  f"${new['cost_per_contract']:.4f} | {100 * cut[0]:.0f}% to {100 * cut[1]:.0f}% lower |")
     return "\n".join(lines)
+
+
+def render_cost(summary):
+    """Why v2 costs less than the auditor."""
+    s = summary["sets"]["confirmation"]
+    old, new = (s[k]["output_tokens_mean"] for k in ("reference", "v2_final"))
+    low, high = sorted(s["share_of_gap_from_output"])
+    p = PRICES[freeze.MODEL]
+    return (f"An output token costs {p['output'] / p['cached']:.0f} times as much as a cached input "
+            f"token, so v2 asks only for a verdict and a quote, with no written explanation. It uses "
+            f"{new:,.0f} output tokens per check, against {old:,.0f} for the auditor. This is about "
+            f"{100 * low:.0f}% to {100 * high:.0f}% of the saving.")
+
+
+def render_guide(r):
+    """Final v2 against the simple prompt, in one sentence."""
+    d, low, high = r["difference"]["accuracy"]
+    f1 = reading(*r["difference"]["f1"][1:])
+    return (f"On the {r['contracts']} unseen contracts, v2 has {100 * d:.1f} points more accuracy "
+            f"than the simplest prompt ({100 * low:+.1f} to {100 * high:+.1f}), at about the same "
+            f"cost. Violation F1 shows {f1}.")
 
 
 EXAMPLE = ("confirmation_run1", (501, "nda-20"), "Receiving Party may retain some Confidential "
@@ -498,7 +562,7 @@ def cmd_log(args):
     """Refill every <!-- name --> ... <!-- end --> block in the log and README from runs/name.json.
 
     "rules:name" gives the table per rule, and "steps" gives the table of all experiments.
-    "headline", "result" and "example" are the parts of the README.
+    "headline", "result", "cost", "guide" and "example" are the parts of the README.
     """
     load = lambda name: json.loads((RUNS / f"{name}.json").read_text())
 
@@ -511,6 +575,10 @@ def cmd_log(args):
             text = render_headline(load("reference_summary"), load("e6_quotes"))
         elif name == "result":
             text = render_result(load("reference_summary"))
+        elif name == "cost":
+            text = render_cost(load("reference_summary"))
+        elif name == "guide":
+            text = render_guide(load("confirmation_v2_vs_e1"))
         elif name == "example":
             text = render_example()
         elif name.startswith("rules:"):
@@ -528,6 +596,10 @@ def cmd_log(args):
 def main():
     parser = argparse.ArgumentParser(prog="checker")
     sub = parser.add_subparsers(required=True)
+    p = sub.add_parser("check", help="check your own contract, from a plain text file")
+    p.add_argument("file")
+    p.add_argument("--json", action="store_true", help="print the answers as JSON")
+    p.set_defaults(func=cmd_check)
     p = sub.add_parser("split", help="create the development split once")
     p.set_defaults(func=cmd_split)
     p = sub.add_parser("run", help="run a prompt over a set of contracts")

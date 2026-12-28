@@ -1,4 +1,5 @@
 import json
+import threading
 from types import SimpleNamespace as NS
 
 import httpx2
@@ -365,3 +366,41 @@ def test_run_refuses_a_mixed_file(ledger, tmp_path):
     pipeline.run(FakeAPI(GOOD), ledger, "e1", "gpt-6-luna", "simple", dataset(), [1], path)
     with pytest.raises(ValueError):
         pipeline.run(FakeAPI(GOOD), ledger, "e1", "gpt-6.1-terra", "simple", dataset(), [1], path)
+
+
+def test_check_one_contract(ledger):
+    ledger.step_limits = cli.LIMITS
+    text = "The Receiving Party shall return all copies. It shall not keep any part of them."
+    rules = {k: v for k, v in data.read_json("rules/rules.json").items()
+             if k in ("nda-1", "nda-16", "nda-20")}
+    reply = lambda verdict, quote: json.dumps({"verdict": verdict, "quote": quote})
+
+    class ByRule(FakeAPI):
+        def create(self, **kw):
+            question = kw["messages"][0]["content"][1]["text"]
+            self.replies = [reply("not_mentioned", "")]
+            if rules["nda-16"]["hypothesis"] in question:
+                self.replies = [reply("compliant", "shall return all copies")]
+            if rules["nda-20"]["hypothesis"] in question:
+                self.replies = [reply("violation", "It shall keep any part of them")]
+            return super().create(**kw)
+
+    lock, api = threading.Lock(), ByRule("")
+    create = api.create
+
+    def one_at_a_time(**kw):
+        with lock:
+            return create(**kw)
+
+    api.chat.completions.create = one_at_a_time
+    rows = cli.check_text(api, ledger, text, rules)
+    assert [(r["rule_id"], r["verdict"], r["review"]) for r in rows] == [
+        ("nda-1", "not_mentioned", False), ("nda-16", "compliant", False),
+        ("nda-20", "violation", True)]  # this quote dropped a "not"
+    assert "3 rules, 1 for review" in cli.render_check(rows)
+
+
+def test_rules_file_covers_every_guide():
+    rules = data.read_json("rules/rules.json")
+    assert rules.keys() == data.read_json("rules/guide_v2.json").keys()
+    assert all(r["title"] and r["hypothesis"] for r in rules.values())
