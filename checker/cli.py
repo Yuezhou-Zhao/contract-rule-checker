@@ -1,6 +1,7 @@
-"""Command line: split, run, score."""
+"""Command line: split, run, score, log."""
 import argparse
 import json
+import re
 from statistics import mean
 
 from . import data
@@ -60,6 +61,43 @@ def cmd_score(args):
     print(json.dumps({k: v for k, v in report.items() if k != "runs"}, indent=1))
 
 
+def render(report):
+    """Turn a score file into Markdown tables."""
+    pct = lambda x: f"{100 * x:.1f}%"
+    low, high = report["f1_interval"]
+    lines = [f"Set: {report['set']}, {report['contracts']} contracts. "
+             f"Mean violation F1: **{pct(report['mean']['f1'])}** "
+             f"(95% interval {pct(low)} to {pct(high)})."]
+    if "changed_between_runs" in report:
+        lines[0] += f" Verdicts that changed between runs: {pct(report['changed_between_runs'])}."
+    lines += ["", "| Run | F1 | Precision | Recall | Accuracy | Errors | Cost | Cost per check |",
+              "|---|---|---|---|---|---|---|---|"]
+    for name, r in report["runs"].items():
+        lines.append(f"| {name} | {pct(r['f1'])} | {pct(r['precision'])} | {pct(r['recall'])} | "
+                     f"{pct(r['accuracy'])} | {r['errors']} | ${r['cost']:.3f} | "
+                     f"${r['cost_per_check']:.5f} |")
+    runs = [r["by_rule"] for r in report["runs"].values()]
+    lines += ["", "| Rule | Violations | Missed, per run | False alarms, per run | Accuracy |",
+              "|---|---|---|---|---|"]
+    for rule, first in runs[0].items():
+        lines.append(f"| {rule} | {first['tp'] + first['fn']} | "
+                     f"{', '.join(str(r[rule]['fn']) for r in runs)} | "
+                     f"{', '.join(str(r[rule]['fp']) for r in runs)} | "
+                     f"{pct(mean(r[rule]['accuracy'] for r in runs))} |")
+    return "\n".join(lines)
+
+
+def cmd_log(args):
+    """Refill every <!-- name --> ... <!-- end --> block in EXPERIMENT_LOG.md from runs/name.json."""
+    path = data.ROOT / "EXPERIMENT_LOG.md"
+
+    def fill(match):
+        report = json.loads((RUNS / f"{match[1]}.json").read_text())
+        return f"<!-- {match[1]} -->\n{render(report)}\n<!-- end -->"
+
+    path.write_text(re.sub(r"<!-- (\w+) -->\n.*?<!-- end -->", fill, path.read_text(), flags=re.S))
+
+
 def main():
     parser = argparse.ArgumentParser(prog="checker")
     sub = parser.add_subparsers(required=True)
@@ -80,6 +118,8 @@ def main():
     p.add_argument("--set", required=True)
     p.add_argument("--out", required=True)
     p.set_defaults(func=cmd_score)
+    p = sub.add_parser("log", help="fill the tables in EXPERIMENT_LOG.md from score files")
+    p.set_defaults(func=cmd_log)
     args = parser.parse_args()
     args.func(args)
 
