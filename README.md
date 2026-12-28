@@ -1,5 +1,7 @@
 # Contract Rule Checker
 
+[![tests](https://github.com/Yuezhou-Zhao/contract-rule-checker/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Yuezhou-Zhao/contract-rule-checker/actions/workflows/ci.yml)
+
 Give it an NDA, and it checks the contract against 17 rules with an LLM. For each rule it answers compliant, violation or not mentioned, and quotes the contract text behind each compliant or violation answer.
 
 Results on 80 unseen contracts:
