@@ -355,9 +355,9 @@ def render_headline(summary, quotes):
              (("number", "changed numbers"), ("negation", "removed negations"))]
     return "\n".join([
         f"- **Accuracy up from {pct(old['accuracy'])} to {pct(new['accuracy'])}** against the first "
-        "step of the auditor from my internship, run later on the same public contracts.",
+        "step of my earlier internship auditor, on the same contracts.",
         f"- **About one fifth of the cost, with the same model:** "
-        f"${new['cost_per_contract']:.4f} per contract, down from ${low:.4f} to ${high:.4f}.",
+        f"${new['cost_per_contract']:.4f} per contract, down from about ${mean((low, high)):.3f}.",
         f"- **A quote check without a model caught {100 * min(quotes['caught_share'].values()):.0f}% "
         f"of damaged quotes:** {kinds[0]} and {kinds[1]}. This was measured on a separate set of "
         "100 contracts."])

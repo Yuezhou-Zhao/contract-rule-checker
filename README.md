@@ -5,8 +5,8 @@ Give it an NDA, and it checks the contract against 17 rules with an LLM. For eac
 Results on 80 unseen contracts:
 
 <!-- headline -->
-- **Accuracy up from 83.7% to 89.0%** against the first step of the auditor from my internship, run later on the same public contracts.
-- **About one fifth of the cost, with the same model:** $0.0023 per contract, down from $0.0108 to $0.0112.
+- **Accuracy up from 83.7% to 89.0%** against the first step of my earlier internship auditor, on the same contracts.
+- **About one fifth of the cost, with the same model:** $0.0023 per contract, down from about $0.011.
 - **A quote check without a model caught 99% of damaged quotes:** 1,139 of 1,149 changed numbers and 2,290 of 2,304 removed negations. This was measured on a separate set of 100 contracts.
 <!-- end -->
 
@@ -78,4 +78,8 @@ uv run python -m checker.cli run my_run --step e2 --set dev_draft --prompt guide
 
 ## Credit
 
-The contract text in `runs/` and `rules/` comes from [ContractNLI](https://stanfordnlp.github.io/contract-nli/) (Koreeda and Manning, 2021), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The passages are short excerpts, some with changed line breaks.
+The contract text in `runs/` and `rules/` comes from [ContractNLI](https://stanfordnlp.github.io/contract-nli/) (Koreeda and Manning, 2021), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The passages are short excerpts, some with changed line breaks. This text stays under CC BY 4.0.
+
+## License
+
+The code is under the [MIT License](LICENSE). The ContractNLI text is not part of it.
