@@ -1,0 +1,22 @@
+{
+ "code_commit": "966e77acc56076318f302981a111f667dd5ebffc",
+ "final_v2": "One run plus the quote check. Results are averaged over 3 runs.",
+ "model": "gpt-6-luna",
+ "reasoning_effort": "medium",
+ "max_output_tokens": 8000,
+ "runs": 3,
+ "prompt": "guide_v2",
+ "prompt_hash": "71a067c0d408",
+ "files": {
+  "checker/prompts.py": "8182a06157ae16c51f757f7c26b7f9f195e2e7a0b1a4bb3ab870f1785bd25f6a",
+  "checker/client.py": "d7a725fa827a78d92a621d4dcf1d4e158f632e7d6f67776983b640e264469693",
+  "checker/pipeline.py": "007d7ab132559d002c5a7f6ecfb45554512ef7d05b4b39b0903220a4a378a76e",
+  "checker/quotes.py": "f564f4ff2ac80e995392872531853eaade6646e254d50b5ce4399f92cb8ceba6",
+  "checker/score.py": "cd4cc16cd986cb72289f778cd58225e9a4f4b0a49efc55dcc055416a98ea28ed",
+  "checker/data.py": "e2d9891b41833ac1d53bad0a82d7d31bcbb43d075c35a7cef7d921fa10d7d339",
+  "rules/guide_v2.json": "3810e08331147c2b371253546ebd637fbd3389986c53ffb1663483e314b52a4e",
+  "splits.json": "e92f76bdc6ec060971811ec8e27c232b5a087d9babe80cd6c6e0f581e329d8af",
+  "dev_split.json": "b2b73d611750a85bed3c9c0c6a3bc39716fe083dd5b04ac6ca368761a74902c8",
+  "uv.lock": "98a4610eef05b9bb8d5b6ccf5b0724427e9685efc4cb2c4a3c2c84cd29b737d3"
+ }
+}
