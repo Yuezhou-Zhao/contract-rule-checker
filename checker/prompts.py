@@ -1,5 +1,7 @@
 """Prompts. The contract comes first so that the 17 rule checks can share the cache."""
 import hashlib
+import json
+from pathlib import Path
 
 VERDICTS = ("compliant", "violation", "not_mentioned")
 
@@ -36,14 +38,24 @@ ANSWER_FORMAT = {
     },
 }
 
-PROMPTS = {"simple": SIMPLE}
+GUIDED = SIMPLE + "\n\nDecision guide for this statement:\n{guide}"
+
+PROMPTS = {"simple": SIMPLE, "guide_v1": GUIDED, "guide_v2": GUIDED}
+RULES = Path(__file__).resolve().parent.parent / "rules"
 
 
-def build_prompt(name, text, hypothesis):
+def guide_text(name):
+    """Return the raw guide file of a prompt, or "" if the prompt has no guide."""
+    return (RULES / f"{name}.json").read_text() if "{guide}" in PROMPTS[name] else ""
+
+
+def build_prompt(name, text, rule_id, hypothesis):
     """Return (contract part, question part)."""
-    return CONTRACT.format(text=text), PROMPTS[name].format(hypothesis=hypothesis)
+    raw = guide_text(name)
+    guide = json.loads(raw)[rule_id] if raw else ""
+    return CONTRACT.format(text=text), PROMPTS[name].format(hypothesis=hypothesis, guide=guide)
 
 
 def prompt_hash(name):
-    source = CONTRACT + PROMPTS[name] + repr(ANSWER_FORMAT)
+    source = CONTRACT + PROMPTS[name] + repr(ANSWER_FORMAT) + guide_text(name)
     return hashlib.sha256(source.encode()).hexdigest()[:12]

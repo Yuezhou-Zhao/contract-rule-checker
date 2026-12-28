@@ -6,7 +6,7 @@ import openai
 import pytest
 
 from checker import client, data, pipeline, prompts
-from checker.score import compare, score
+from checker.score import compare, keep_checks, score
 
 GATES = {"e5_decided": False, "config_frozen": False, "holdout_approved": False}
 SPLITS = {"confirmation": [2], "holdout": [3]}
@@ -113,6 +113,29 @@ def test_compare_is_paired():
     assert same["gain"] == same["low"] == same["high"] == 0
     better = compare(gold, [good, good], [half], samples=200)
     assert better["gain"] == pytest.approx(1 / 3) and better["share_positive"] == 1
+
+
+def test_keep_rule_needs_every_check():
+    good = {"gain": 0.02, "share_positive": 0.90, "change": {"recall": -0.02, "accuracy": -0.01}}
+    assert all(keep_checks(good).values())
+    for bad in ({"gain": 0.019}, {"share_positive": 0.89},
+                {"change": {"recall": -0.021, "accuracy": 0}},
+                {"change": {"recall": 0, "accuracy": -0.011}}):
+        assert not all(keep_checks({**good, **bad}).values())
+
+
+# Prompts
+
+def test_guides_cover_every_rule_and_only_add_text():
+    for name in (p for p in prompts.PROMPTS if p.startswith("guide")):
+        if not (prompts.RULES / f"{name}.json").exists():
+            continue
+        guides = json.loads(prompts.guide_text(name))
+        assert len(guides) == 17
+        contract, question = prompts.build_prompt(name, "T", "nda-7", "H")
+        assert (contract, question[: question.index("\n\nDecision guide")]) == \
+            prompts.build_prompt("simple", "T", "nda-7", "H")
+        assert guides["nda-7"] in question
 
 
 # Budget and calls

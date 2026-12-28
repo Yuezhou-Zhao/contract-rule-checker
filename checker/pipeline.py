@@ -34,7 +34,7 @@ def run(api, ledger, step, model, prompt_name, dataset, contract_ids, path, work
 
     def one(contract_id, rule_id):
         hypothesis = dataset["labels"][rule_id]["hypothesis"]
-        contract, question = build_prompt(prompt_name, texts[contract_id], hypothesis)
+        contract, question = build_prompt(prompt_name, texts[contract_id], rule_id, hypothesis)
         answer = ask(api, ledger, step, model, contract, question)
         row = {"contract_id": contract_id, "rule_id": rule_id, **answer,
                "requested_model": model, "prompt": prompt_name, "prompt_hash": phash}

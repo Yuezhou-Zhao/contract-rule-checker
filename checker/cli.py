@@ -7,7 +7,7 @@ from statistics import mean
 from . import data
 from .client import Ledger
 from .pipeline import read_rows, run
-from .score import f1_interval, score, score_by_rule
+from .score import compare, f1_interval, keep_checks, score, score_by_rule
 
 RUNS = data.ROOT / "runs"
 
@@ -61,8 +61,40 @@ def cmd_score(args):
     print(json.dumps({k: v for k, v in report.items() if k != "runs"}, indent=1))
 
 
+def cmd_compare(args):
+    """Compare two sets of saved runs and apply the rule for keeping a change."""
+    sets = data.contract_sets()
+    gold = data.load_gold(data.load_dataset(), sets[args.set], sets, data.read_json("gates.json"))
+    new, old = ([{k: r["verdict"] for k, r in read_rows(RUNS / f"{n}.jsonl").items()}
+                 for n in names] for names in (args.new, args.old))
+    result = compare(gold, new, old)
+    checks = keep_checks(result)
+    report = {"set": args.set, "new": args.new, "old": args.old, **result,
+              "checks": checks, "keep": all(checks.values())}
+    (RUNS / f"{args.out}.json").write_text(json.dumps(report, indent=1) + "\n")
+    print(json.dumps(report, indent=1))
+
+
+def render_compare(r):
+    pts = lambda x: f"{100 * x:+.1f}"
+    passed = lambda name: "pass" if r["checks"][name] else "fail"
+    return "\n".join([
+        f"Set: {r['set']}. New: {', '.join(r['new'])}. Old: {', '.join(r['old'])}. "
+        f"Decision: **{'keep' if r['keep'] else 'drop'}**.", "",
+        "| Check | Result | |", "|---|---|---|",
+        f"| Violation F1, points | {pts(r['gain'])} (95% interval {pts(r['low'])} to "
+        f"{pts(r['high'])}) | {passed('f1_gain')} |",
+        f"| Bootstrap samples with a gain | {100 * r['share_positive']:.1f}% | "
+        f"{passed('bootstrap')} |",
+        f"| Violation recall, points | {pts(r['change']['recall'])} | {passed('recall')} |",
+        f"| Accuracy, points | {pts(r['change']['accuracy'])} | {passed('accuracy')} |",
+        f"| Violation precision, points | {pts(r['change']['precision'])} | not a check |"])
+
+
 def render(report):
-    """Turn a score file into Markdown tables."""
+    """Turn a score or compare file into Markdown tables."""
+    if "checks" in report:
+        return render_compare(report)
     pct = lambda x: f"{100 * x:.1f}%"
     low, high = report["f1_interval"]
     lines = [f"Set: {report['set']}, {report['contracts']} contracts. "
@@ -118,6 +150,12 @@ def main():
     p.add_argument("--set", required=True)
     p.add_argument("--out", required=True)
     p.set_defaults(func=cmd_score)
+    p = sub.add_parser("compare", help="compare runs and apply the rule for keeping a change")
+    p.add_argument("--new", nargs="+", required=True)
+    p.add_argument("--old", nargs="+", required=True)
+    p.add_argument("--set", required=True)
+    p.add_argument("--out", required=True)
+    p.set_defaults(func=cmd_compare)
     p = sub.add_parser("log", help="fill the tables in EXPERIMENT_LOG.md from score files")
     p.set_defaults(func=cmd_log)
     args = parser.parse_args()

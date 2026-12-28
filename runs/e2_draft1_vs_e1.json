@@ -1,0 +1,25 @@
+{
+ "set": "dev_draft",
+ "new": [
+  "e2_draft1"
+ ],
+ "old": [
+  "e1_draft"
+ ],
+ "gain": 0.023398606040491154,
+ "low": -0.019226561645334206,
+ "high": 0.06439223697650664,
+ "share_positive": 0.8614,
+ "change": {
+  "precision": -0.011688311688311748,
+  "recall": 0.07377049180327866,
+  "accuracy": 0.021568627450980427
+ },
+ "checks": {
+  "f1_gain": true,
+  "bootstrap": false,
+  "recall": true,
+  "accuracy": true
+ },
+ "keep": false
+}

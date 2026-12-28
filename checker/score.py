@@ -3,6 +3,8 @@ import random
 from collections import Counter, defaultdict
 from statistics import mean
 
+# The rule for keeping a change, set before any result. Values are shares, not points.
+MIN_GAIN, MIN_SHARE, MAX_RECALL_DROP, MAX_ACCURACY_DROP = 0.02, 0.90, 0.02, 0.01
 FIELDS = ("tp", "fp", "fn", "reviewed", "correct", "errors", "pairs")
 
 
@@ -72,8 +74,21 @@ def compare(gold, new_runs, old_runs, samples=10_000, seed=0):
     rng = random.Random(seed)
     draws = [gain(rng.choices(contracts, k=len(contracts))) for _ in range(samples)]
     low, high = interval(draws)
+    change = {k: mean(metrics(r)[k] for r in new) - mean(metrics(r)[k] for r in old)
+              for k in ("precision", "recall", "accuracy")}
     return {"gain": gain(contracts), "low": low, "high": high,
-            "share_positive": sum(d > 0 for d in draws) / samples}
+            "share_positive": sum(d > 0 for d in draws) / samples, "change": change}
+
+
+def keep_checks(result):
+    """Check each part of the rule. A change is kept only if every value is true."""
+    slack = 1e-9  # so that a value exactly at the limit passes
+    return {
+        "f1_gain": result["gain"] >= MIN_GAIN - slack,
+        "bootstrap": result["share_positive"] >= MIN_SHARE,
+        "recall": result["change"]["recall"] >= -MAX_RECALL_DROP - slack,
+        "accuracy": result["change"]["accuracy"] >= -MAX_ACCURACY_DROP - slack,
+    }
 
 
 def f1_interval(gold, runs, samples=10_000, seed=0):
