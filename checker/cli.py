@@ -5,10 +5,10 @@ import re
 from collections import Counter
 from statistics import mean
 
-from . import data
-from .client import Ledger
+from . import data, freeze
+from .client import Ledger, cost_of
 from .pipeline import disagreements, escalate, read_rows, run, vote
-from .quotes import Contract, check_answer, check_quote, damage
+from .quotes import Contract, check_answer, check_quote, damage, with_quote_check
 from .score import compare, f1_interval, keep_checks, score, score_by_rule
 
 RUNS = data.ROOT / "runs"
@@ -19,8 +19,14 @@ def cmd_split(args):
     print({k: len(v) for k, v in parts.items()}, "comparison:", len(comparison["contract_ids"]))
 
 
+def cmd_freeze(args):
+    freeze.write()
+    print((data.ROOT / "freeze.json").read_text())
+
+
 def cmd_run(args):
     import openai
+    freeze.check(args.set, args.model, args.prompt)
     from .prompts import examples_text
     sets, dataset = data.contract_sets(), data.load_dataset()
     raw = examples_text(args.prompt)
@@ -48,12 +54,16 @@ def load_run(name, gold):
 
 def cmd_score(args):
     """Score saved runs and write the result to runs/<out>.json."""
-    sets = data.contract_sets()
-    gold = data.load_gold(data.load_dataset(), sets[args.set], sets, data.read_json("gates.json"))
-    runs, report = [], {"set": args.set, "contracts": len(sets[args.set]), "runs": {}}
+    freeze.check(args.set)
+    sets, dataset = data.contract_sets(), data.load_dataset()
+    gold = data.load_gold(dataset, sets[args.set], sets, data.read_json("gates.json"))
+    contracts = {d["id"]: Contract(d["text"]) for d in dataset["documents"]
+                 if args.final and d["id"] in set(sets[args.set])}
+    runs, report = [], {"final": args.final, "set": args.set, "contracts": len(sets[args.set]), "runs": {}}
     for name in args.names:
         rows = load_run(name, gold)
-        runs.append({k: r["verdict"] for k, r in rows.items()})
+        runs.append(with_quote_check(rows, contracts) if args.final
+                    else {k: r["verdict"] for k, r in rows.items()})
         n = len(rows)
         latency = sorted(r["latency"] for r in rows.values())
         report["runs"][name] = {
@@ -142,17 +152,12 @@ def cmd_quotes(args):
     print(json.dumps(report, indent=1))
 
 
-def with_quote_check(rows, contracts):
-    """Return the final verdicts: an answer with a bad quote goes to review."""
-    return {k: "needs_review" if check_answer(r["verdict"], r["quote"], contracts[k[0]])
-            else r["verdict"] for k, r in rows.items()}
-
-
 def cmd_gate(args):
     """Compare the final v2 with a private reference file, with the same scoring code.
 
     The result goes to private/, which is not in git.
     """
+    freeze.check(args.set)
     gates = data.read_json("gates.json")
     if not gates["e5_decided"]:
         raise SystemExit("The reference must not be scored before E5 is decided.")
@@ -170,12 +175,21 @@ def cmd_gate(args):
     keys = ("f1", "precision", "recall", "recall_with_review", "accuracy", "errors")
     average = lambda vs: {k: mean(score(gold, v)[k] for v in vs) for k in keys}
     result = compare(gold, final, [old])
+    tokens = [sum(r[k] for r in reference.values())
+              for k in ("input_tokens", "cached_tokens", "output_tokens")]
+    price = lambda written: cost_of(freeze.MODEL, tokens[0], tokens[1], written, tokens[2])
     report = {"set": args.set, "reference": average([old]), "v2_single": average(single),
               "v2_final": average(final), "final_against_reference": result,
               "single_against_reference": compare(gold, single, [old]),
               "reference_by_rule": score_by_rule(gold, old),
               "v2_final_by_rule": [score_by_rule(gold, v) for v in final],
-              "gate": result["gain"] >= 0.02 - 1e-9}
+              "cost_v2_per_run": mean(sum(r["cost"] for r in rows.values()) for rows in runs),
+              # The reference file has no cache write count, so its cost is a range.
+              "cost_reference": [price(0), price(tokens[0] - tokens[1])]}
+    if args.set == "comparison":
+        report["gate"] = result["gain"] >= 0.02 - 1e-9
+    else:
+        report["any_f1_gain"] = result["gain"] > 0
     (data.ROOT / "private").mkdir(exist_ok=True)
     (data.ROOT / "private" / f"{args.out}.json").write_text(json.dumps(report, indent=1) + "\n")
     print(json.dumps({k: v for k, v in report.items() if "by_rule" not in k}, indent=1))
@@ -237,6 +251,8 @@ def render(report):
     lines = [f"Set: {report['set']}, {report['contracts']} contracts. "
              f"Mean violation F1: **{pct(report['mean']['f1'])}** "
              f"(95% interval {pct(low)} to {pct(high)})."]
+    if report.get("final"):
+        lines[0] += " With the quote check."
     if "changed_between_runs" in report:
         lines[0] += f" Verdicts that changed between runs: {pct(report['changed_between_runs'])}."
     lines += ["", "| Run | F1 | Precision | Recall | Accuracy | Errors | Cost | Cost per check |",
@@ -287,7 +303,10 @@ def main():
     p.add_argument("names", nargs="+")
     p.add_argument("--set", required=True)
     p.add_argument("--out", required=True)
+    p.add_argument("--final", action="store_true", help="apply the quote check first")
     p.set_defaults(func=cmd_score)
+    p = sub.add_parser("freeze", help="freeze the final version once")
+    p.set_defaults(func=cmd_freeze)
     p = sub.add_parser("vote", help="join saved runs by majority vote")
     p.add_argument("runs", nargs="+")
     p.add_argument("--out", required=True)

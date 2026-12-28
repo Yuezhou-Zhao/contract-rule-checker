@@ -5,8 +5,8 @@ import httpx2
 import openai
 import pytest
 
-from checker import cli, client, data, pipeline, prompts
-from checker.quotes import Contract, check_answer, check_quote, damage
+from checker import cli, client, data, freeze, pipeline, prompts
+from checker.quotes import Contract, check_answer, check_quote, damage, with_quote_check
 from checker.score import compare, keep_checks, score
 
 GATES = {"e5_decided": False, "config_frozen": False, "holdout_approved": False}
@@ -157,6 +157,23 @@ def test_run_can_be_limited_to_some_checks(ledger, tmp_path):
     assert len(api.prompts) == 2
 
 
+def test_freeze_blocks_changes(tmp_path, monkeypatch):
+    for f in freeze.FILES:
+        (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / f).write_text((data.ROOT / f).read_text())
+    monkeypatch.setattr(data, "ROOT", tmp_path)
+    freeze.check("comparison")  # not a locked set
+    with pytest.raises(data.LockedSplit):
+        freeze.check("confirmation")  # no freeze yet
+    (tmp_path / "freeze.json").write_text(json.dumps(freeze.current()))
+    freeze.check("confirmation", freeze.MODEL, freeze.PROMPT)
+    with pytest.raises(data.LockedSplit):
+        freeze.check("confirmation", freeze.MODEL, "simple")
+    (tmp_path / "rules/guide_v2.json").write_text("{}")
+    with pytest.raises(data.LockedSplit):
+        freeze.check("holdout")
+
+
 # Quotes
 
 TEXT = """3.1 The Recipient shall not copy any Confidential Infor-
@@ -201,7 +218,7 @@ def test_quote_check_sends_bad_quotes_to_review():
     rows = {(1, "nda-1"): {"verdict": "violation", "quote": "shall not copy any"},
             (1, "nda-2"): {"verdict": "violation", "quote": "made up words"},
             (1, "nda-3"): {"verdict": "not_mentioned", "quote": ""}}
-    assert list(cli.with_quote_check(rows, {1: Contract(TEXT)}).values()) == [
+    assert list(with_quote_check(rows, {1: Contract(TEXT)}).values()) == [
         "violation", "needs_review", "not_mentioned"]
 
 

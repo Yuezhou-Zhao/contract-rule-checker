@@ -81,6 +81,12 @@ def check_answer(verdict, quote, contract):
     return check_quote(quote, contract) if verdict in ("compliant", "violation") else None
 
 
+def with_quote_check(rows, contracts):
+    """Return the final verdicts: an answer with a bad quote goes to review."""
+    return {k: "needs_review" if check_answer(r["verdict"], r["quote"], contracts[k[0]])
+            else r["verdict"] for k, r in rows.items()}
+
+
 def damage(quote):
     """Return (kind, damaged quote) pairs: each number changed, and each negation removed."""
     out = []

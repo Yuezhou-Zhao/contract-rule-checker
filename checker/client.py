@@ -21,6 +21,7 @@ PRICES = {
     "gpt-6.1-terra": {"input": 1.00, "write": 1.25, "cached": 0.05, "output": 5.00},
 }
 MAX_OUTPUT_TOKENS = 8000
+REASONING_EFFORT = "medium"
 MAX_ATTEMPTS = 8
 
 
@@ -119,7 +120,7 @@ def ask(api, ledger, step, model, contract, question, sleep=time.sleep):
         try:
             reply = api.chat.completions.create(
                 model=model, messages=build_messages(contract, question),
-                reasoning_effort="medium", max_completion_tokens=MAX_OUTPUT_TOKENS,
+                reasoning_effort=REASONING_EFFORT, max_completion_tokens=MAX_OUTPUT_TOKENS,
                 response_format=ANSWER_FORMAT,
                 extra_body={"prompt_cache_options": {"mode": "explicit"}})
         except openai.OpenAIError as error:

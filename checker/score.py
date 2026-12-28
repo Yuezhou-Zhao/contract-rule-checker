@@ -60,24 +60,27 @@ def interval(values):
 
 
 def compare(gold, new_runs, old_runs, samples=10_000, seed=0):
-    """Paired difference in violation F1 (new - old), averaged over runs.
+    """Paired differences (new - old), averaged over runs. The gain is violation F1.
 
     The bootstrap draws whole contracts, and uses the same draw for both sides.
     """
     new, old = ([count(gold, v) for v in runs] for runs in (new_runs, old_runs))
     contracts = sorted({c for c, _ in gold})
 
-    def gain(sample):
-        return (mean(metrics(r, sample)["f1"] for r in new)
-                - mean(metrics(r, sample)["f1"] for r in old))
+    keys = ("f1", "precision", "recall", "accuracy")
+
+    def difference(sample):
+        a, b = [metrics(r, sample) for r in new], [metrics(r, sample) for r in old]
+        return {k: mean(m[k] for m in a) - mean(m[k] for m in b) for k in keys}
 
     rng = random.Random(seed)
-    draws = [gain(rng.choices(contracts, k=len(contracts))) for _ in range(samples)]
-    low, high = interval(draws)
-    change = {k: mean(metrics(r)[k] for r in new) - mean(metrics(r)[k] for r in old)
-              for k in ("precision", "recall", "accuracy")}
-    return {"gain": gain(contracts), "low": low, "high": high,
-            "share_positive": sum(d > 0 for d in draws) / samples, "change": change}
+    draws = [difference(rng.choices(contracts, k=len(contracts))) for _ in range(samples)]
+    limits = {k: interval([d[k] for d in draws]) for k in keys}
+    point = difference(contracts)
+    return {"gain": point["f1"], "low": limits["f1"][0], "high": limits["f1"][1],
+            "share_positive": sum(d["f1"] > 0 for d in draws) / samples,
+            "change": {k: point[k] for k in keys[1:]},
+            "change_intervals": {k: list(limits[k]) for k in keys[1:]}}
 
 
 def keep_checks(result):
