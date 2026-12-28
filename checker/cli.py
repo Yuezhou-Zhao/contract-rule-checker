@@ -6,12 +6,14 @@ from collections import Counter
 from statistics import mean
 
 from . import data, freeze
-from .client import Ledger, cost_of
+from .client import STEP_LIMITS, Ledger, cost_of
 from .pipeline import disagreements, escalate, read_rows, run, vote
 from .quotes import Contract, check_answer, check_quote, damage, with_quote_check
 from .score import compare, f1_interval, keep_checks, score, score_by_rule
 
 RUNS = data.ROOT / "runs"
+# The extra E1 run has its own limit here, because client.py is frozen.
+LIMITS = {**STEP_LIMITS, "e1_confirmation": 1.00}
 
 
 def cmd_split(args):
@@ -32,7 +34,7 @@ def cmd_run(args):
     raw = examples_text(args.prompt)
     if raw:
         data.check_examples(json.loads(raw), dataset, sets, data.read_json("gates.json"))
-    ledger = Ledger(RUNS / "ledger.sqlite")
+    ledger = Ledger(RUNS / "ledger.sqlite", step_limits=LIMITS)
     api = openai.OpenAI(max_retries=0, timeout=180)  # ask() does the retries, so all are counted
     ids = sets[args.set][: args.limit]
     path = RUNS / f"{args.name}.jsonl"

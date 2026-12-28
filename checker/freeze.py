@@ -11,6 +11,8 @@ FILES = ["checker/prompts.py", "checker/client.py", "checker/pipeline.py", "chec
          "checker/score.py", "checker/data.py", "rules/guide_v2.json", "splits.json",
          "dev_split.json", "uv.lock"]
 MODEL, PROMPT, RUNS = "gpt-6-luna", "guide_v2", 3
+# E1 may also run on confirmation, for one comparison added after the confirmation result.
+E1_PROMPT, E1_HASH = "simple", "74a40e6e708a"
 LOCKED_SETS = ("confirmation", "holdout")
 
 
@@ -48,5 +50,9 @@ def check(set_name, model=None, prompt=None):
     changed += [f for f in FILES if saved["files"].get(f) != now["files"][f]]
     if changed:
         raise data.LockedSplit(f"Changed after the freeze: {', '.join(changed)}")
+    if (set_name, model, prompt) == ("confirmation", MODEL, E1_PROMPT):
+        if prompt_hash(E1_PROMPT) != E1_HASH:
+            raise data.LockedSplit("The E1 prompt has changed.")
+        return
     if model not in (None, saved["model"]) or prompt not in (None, saved["prompt"]):
         raise data.LockedSplit("Only the frozen model and prompt may run on this set.")

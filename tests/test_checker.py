@@ -167,8 +167,10 @@ def test_freeze_blocks_changes(tmp_path, monkeypatch):
         freeze.check("confirmation")  # no freeze yet
     (tmp_path / "freeze.json").write_text(json.dumps(freeze.current()))
     freeze.check("confirmation", freeze.MODEL, freeze.PROMPT)
-    with pytest.raises(data.LockedSplit):
-        freeze.check("confirmation", freeze.MODEL, "simple")
+    freeze.check("confirmation", freeze.MODEL, "simple")  # the one exception
+    for set_name, prompt in (("holdout", "simple"), ("confirmation", "guide_v1")):
+        with pytest.raises(data.LockedSplit):
+            freeze.check(set_name, freeze.MODEL, prompt)
     (tmp_path / "rules/guide_v2.json").write_text("{}")
     with pytest.raises(data.LockedSplit):
         freeze.check("holdout")
