@@ -6,7 +6,7 @@ import httpx2
 import openai
 import pytest
 
-from checker import cli, client, data, freeze, pipeline, prompts
+from checker import cli, client, data, freeze, pipeline, prompts, report
 from checker.quotes import Contract, check_answer, check_quote, damage, with_quote_check
 from checker.score import compare, keep_checks, score
 
@@ -178,8 +178,8 @@ def test_freeze_blocks_changes(tmp_path, monkeypatch):
 
 
 def test_reading_of_intervals():
-    assert cli.reading(-0.01, 0.05) == cli.reading(0.0, 0.05) == "no clear difference"
-    assert cli.reading(0.01, 0.05) == "v2 higher" and cli.reading(-0.05, -0.01) == "v2 lower"
+    assert report.reading(-0.01, 0.05) == report.reading(0.0, 0.05) == "no clear difference"
+    assert report.reading(0.01, 0.05) == "v2 higher" and report.reading(-0.05, -0.01) == "v2 lower"
 
 
 def test_reference_summary_has_totals_only():
@@ -199,7 +199,7 @@ def test_readme_table_marks_unclear_differences():
         "difference": {"accuracy": [0.05, 0.01, 0.09], "f1": [0.0, -0.04, 0.04],
                        "precision": [0.0, -0.1, 0.1], "recall": [0.0, -0.1, 0.1]},
         "cost_ratio": [0.2, 0.18]}}}
-    lines = cli.render_result(summary).splitlines()
+    lines = report.render_result(summary).splitlines()
     assert "no clear difference" not in next(x for x in lines if x.startswith("| Accuracy"))
     assert "no clear difference" in next(x for x in lines if x.startswith("| Violation F1"))
     assert lines[-1].endswith("80% to 82% lower |")
@@ -397,10 +397,21 @@ def test_check_one_contract(ledger):
     assert [(r["rule_id"], r["verdict"], r["review"]) for r in rows] == [
         ("nda-1", "not_mentioned", False), ("nda-16", "compliant", False),
         ("nda-20", "violation", True)]  # this quote dropped a "not"
-    assert "3 rules, 1 for review" in cli.render_check(rows)
+    assert "3 rules, 1 for review" in report.render_check(rows)
 
 
 def test_rules_file_covers_every_guide():
     rules = data.read_json("rules/rules.json")
     assert rules.keys() == data.read_json("rules/guide_v2.json").keys()
     assert all(r["title"] and r["hypothesis"] for r in rules.values())
+
+
+def test_check_reports_a_bad_file_in_one_line(tmp_path, monkeypatch):
+    binary = tmp_path / "contract.pdf"
+    binary.write_bytes(b"\xff\xfe\x00")
+    for path, message in ((tmp_path / "none.txt", "File not found"),
+                          (binary, "Cannot read this as a plain text file")):
+        monkeypatch.setattr("sys.argv", ["checker", "check", str(path)])
+        with pytest.raises(SystemExit) as stop:
+            cli.main()
+        assert stop.value.code == f"{message}: {path}"

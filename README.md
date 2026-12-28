@@ -7,21 +7,33 @@ Give it an NDA as a text file, and it checks the contract against 17 rules with 
 Results on 80 unseen contracts:
 
 <!-- headline -->
-- **Accuracy up from 83.7% to 89.0%** against the contract auditor from my internship (its first step), on the same contracts.
+- **Accuracy up from 83.7% to 89.0%** against the [contract auditor from my internship](https://github.com/Yuezhou-Zhao/document-compliance-auditor) (its first step), on the same contracts.
 - **About one fifth of the cost, with the same model:** $0.0023 per contract, down from about $0.011.
 - **A quote check without a model caught 99% of damaged quotes:** 1,139 of 1,149 changed numbers and 2,290 of 2,304 removed negations. This was measured on a separate set of 100 contracts.
 <!-- end -->
 
 ## Example
 
-A real answer from the saved runs:
+A real run on [an invented NDA](examples/sample_nda.txt), shortened to 5 of the 17 rules:
+
+```bash
+uv run python -m checker.cli check examples/sample_nda.txt
+```
 
 <!-- example -->
-> **Rule:** The contract should state that: Receiving Party may retain some Confidential Information even after the return or destruction of Confidential Information.
->
-> **Verdict:** `violation`
->
-> **Quote:** "At Disclosing Party's request, the Recipient shall promptly return or destroy all Information disclosed by Disclosing Party and shall retain no copies."
+```text
+compliant      Limited use
+               > The Receiving Party shall use the Confidential Information only for the Purpose.
+not_mentioned  No reverse engineering
+compliant      Return of confidential information
+               > When this Agreement ends, the Receiving Party shall return or destroy all Confidential Information and shall not keep any part of it.
+violation      Permissible copy
+               > The Receiving Party shall not copy the Confidential Information in any form.
+compliant      Survival of obligations
+               > The duties in sections 2 and 3 continue for 3 years after it ends.
+
+17 rules, 0 for review, $0.0016
+```
 <!-- end -->
 
 ## Results
@@ -29,7 +41,7 @@ A real answer from the saved runs:
 80 contracts, 17 rules each:
 
 <!-- result -->
-| | Earlier auditor | v2 | Difference (95% interval) |
+| | Earlier auditor | This tool | Difference (95% interval) |
 |---|---|---|---|
 | Accuracy | 83.7% | 89.0% | +5.3 points (+3.6 to +7.0) |
 | Violation F1 | 78.9% | 78.5% | -0.4 points (-4.8 to +3.8), no clear difference |
@@ -38,7 +50,7 @@ A real answer from the saved runs:
 | Cost per contract | $0.0108 to $0.0112 | $0.0023 | 79% to 80% lower |
 <!-- end -->
 
-The earlier auditor is an LLM contract checker from my internship. I ran its first step on the same public contracts, with the same model. v2 is the version in this repository, as the mean of 3 runs. The auditor ran once. Intervals are paired, by contract. The auditor's cost is a range, because its saved answers do not record cache writes.
+The earlier auditor is [an LLM contract checker from my internship](https://github.com/Yuezhou-Zhao/document-compliance-auditor). I ran its first step on the same public contracts, with the same model. The scores of this tool are the mean of 3 runs. The auditor ran once. Intervals are paired, by contract. The auditor's cost is a range, because its saved answers do not record cache writes.
 
 Accuracy counts all three verdicts. The violation rows look only at violations: precision is how many reported violations are real, recall is how many real violations are found, and F1 combines the two.
 
@@ -55,7 +67,7 @@ All calls share a budget with a hard limit in code, and a stopped run continues 
 ### Why it costs less
 
 <!-- cost -->
-An output token costs 50 times as much as a cached input token, so v2 asks only for a verdict and a quote, with no written explanation. It uses 134 output tokens per check, against 1,073 for the auditor. This is about 90% to 94% of the saving.
+An output token costs 50 times as much as a cached input token, so this tool asks only for a verdict and a quote, with no written explanation. It uses 134 output tokens per check, against 1,073 for the auditor. This is about 90% to 94% of the saving.
 <!-- end -->
 
 ## How I tested it
@@ -66,10 +78,10 @@ An output token costs 50 times as much as a cached input token, so v2 asks only 
 - **Frozen before the final check.** The code stops if a frozen file changes.
 
 <!-- guide -->
-On the 80 unseen contracts, v2 has 3.0 points more accuracy than the simplest prompt (+1.4 to +4.6), at about the same cost. Violation F1 shows no clear difference.
+On the 80 unseen contracts, this tool has 3.0 points more accuracy than the simplest prompt (+1.4 to +4.6), at about the same cost. Violation F1 shows no clear difference.
 <!-- end -->
 
-All results, including what did not work, are in [EXPERIMENT_LOG.md](EXPERIMENT_LOG.md).
+All results, including what did not work, are in [EXPERIMENT_LOG.md](EXPERIMENT_LOG.md), where this tool is called v2.
 
 ## Limits
 

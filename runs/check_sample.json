@@ -1,0 +1,138 @@
+[
+ {
+  "rule_id": "nda-1",
+  "rule": "Explicit identification",
+  "verdict": "violation",
+  "quote": "\"Confidential Information\" means all business, financial and technical information that the Disclosing Party gives to the Receiving Party, in writing, orally or in any other form, whether or not it is marked as confidential.",
+  "cost": 0.0001077,
+  "review": false
+ },
+ {
+  "rule_id": "nda-2",
+  "rule": "None-inclusion of non-technical information",
+  "verdict": "violation",
+  "quote": "\"Confidential Information\" means all business, financial and technical information that the Disclosing Party gives to the Receiving Party, in writing, orally or in any other form, whether or not it is marked as confidential.",
+  "cost": 9.9e-05,
+  "review": false
+ },
+ {
+  "rule_id": "nda-3",
+  "rule": "Inclusion of verbally conveyed information",
+  "verdict": "compliant",
+  "quote": "\"Confidential Information\" means all business, financial and technical information that the Disclosing Party gives to the Receiving Party, in writing, orally or in any other form, whether or not it is marked as confidential.",
+  "cost": 0.00010109999999999999,
+  "review": false
+ },
+ {
+  "rule_id": "nda-4",
+  "rule": "Limited use",
+  "verdict": "compliant",
+  "quote": "The Receiving Party shall use the Confidential Information only for the Purpose.",
+  "cost": 8.230000000000001e-05,
+  "review": false
+ },
+ {
+  "rule_id": "nda-5",
+  "rule": "Sharing with employees",
+  "verdict": "compliant",
+  "quote": "The Receiving Party may share the Confidential Information with its employees who need it for the Purpose.",
+  "cost": 9.230000000000001e-05,
+  "review": false
+ },
+ {
+  "rule_id": "nda-7",
+  "rule": "Sharing with third-parties",
+  "verdict": "violation",
+  "quote": "The Receiving Party may share the Confidential Information with its employees who need it for the Purpose. The Receiving Party shall not disclose it to any third party, including consultants and advisors.",
+  "cost": 0.00010810000000000001,
+  "review": false
+ },
+ {
+  "rule_id": "nda-8",
+  "rule": "Notice on compelled disclosure",
+  "verdict": "compliant",
+  "quote": "If a court or a law requires the Receiving Party to disclose Confidential Information, it shall notify the Disclosing Party within 5 days and before the disclosure.",
+  "cost": 0.00010059999999999999,
+  "review": false
+ },
+ {
+  "rule_id": "nda-10",
+  "rule": "Confidentiality of Agreement",
+  "verdict": "not_mentioned",
+  "quote": "",
+  "cost": 9.659999999999999e-05,
+  "review": false
+ },
+ {
+  "rule_id": "nda-11",
+  "rule": "No reverse engineering",
+  "verdict": "not_mentioned",
+  "quote": "",
+  "cost": 9.14e-05,
+  "review": false
+ },
+ {
+  "rule_id": "nda-12",
+  "rule": "Permissible development of similar information",
+  "verdict": "compliant",
+  "quote": "This Agreement does not apply to information that the Receiving Party develops independently without use of the Confidential Information.",
+  "cost": 8.86e-05,
+  "review": false
+ },
+ {
+  "rule_id": "nda-13",
+  "rule": "Permissible acquirement of similar information",
+  "verdict": "not_mentioned",
+  "quote": "",
+  "cost": 9.36e-05,
+  "review": false
+ },
+ {
+  "rule_id": "nda-15",
+  "rule": "No licensing",
+  "verdict": "compliant",
+  "quote": "Nothing in this Agreement gives the Receiving Party any right or license to the Confidential Information.",
+  "cost": 8.530000000000001e-05,
+  "review": false
+ },
+ {
+  "rule_id": "nda-16",
+  "rule": "Return of confidential information",
+  "verdict": "compliant",
+  "quote": "When this Agreement ends, the Receiving Party shall return or destroy all Confidential Information and shall not keep any part of it.",
+  "cost": 9.35e-05,
+  "review": false
+ },
+ {
+  "rule_id": "nda-17",
+  "rule": "Permissible copy",
+  "verdict": "violation",
+  "quote": "The Receiving Party shall not copy the Confidential Information in any form.",
+  "cost": 9.230000000000001e-05,
+  "review": false
+ },
+ {
+  "rule_id": "nda-18",
+  "rule": "No solicitation",
+  "verdict": "not_mentioned",
+  "quote": "",
+  "cost": 7.8e-05,
+  "review": false
+ },
+ {
+  "rule_id": "nda-19",
+  "rule": "Survival of obligations",
+  "verdict": "compliant",
+  "quote": "The duties in sections 2 and 3 continue for 3 years after it ends.",
+  "cost": 7.81e-05,
+  "review": false
+ },
+ {
+  "rule_id": "nda-20",
+  "rule": "Permissible post-agreement possession",
+  "verdict": "violation",
+  "quote": "When this Agreement ends, the Receiving Party shall return or destroy all Confidential Information and shall not keep any part of it.",
+  "cost": 9.85e-05,
+  "review": false
+ }
+]

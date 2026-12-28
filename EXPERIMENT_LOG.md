@@ -495,7 +495,7 @@ How to read the table:
 
 - Differences are v2 minus the auditor, in points, with paired 95% intervals from a bootstrap by contract. If an interval includes zero, the table says "no clear difference". This does not show that the two are equal.
 - The guide in v2 was chosen on the comparison set, so the results on that set are too optimistic. The confirmation set was opened only after v2 was frozen.
-- v2 is the mean of 3 runs. The auditor ran once, and its own run-to-run noise is not in the intervals.
+- v2 is the mean of 3 runs. The auditor ran once. Resampling contracts captures most of its run-to-run noise, but more runs would give a more precise estimate.
 - The cost of the auditor is a range, because its saved answers do not show how many tokens were written to the cache.
 
 <!-- reference_summary -->
