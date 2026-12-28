@@ -6,7 +6,7 @@ from collections import Counter
 from statistics import mean
 
 from . import data, freeze
-from .client import STEP_LIMITS, Ledger, cost_of
+from .client import PRICES, STEP_LIMITS, Ledger, cost_of
 from .pipeline import disagreements, escalate, read_rows, run, vote
 from .quotes import Contract, check_answer, check_quote, damage, with_quote_check
 from .score import compare, f1_interval, keep_checks, score, score_by_rule
@@ -197,6 +197,171 @@ def cmd_gate(args):
     print(json.dumps({k: v for k, v in report.items() if "by_rule" not in k}, indent=1))
 
 
+def cmd_versions(args):
+    """Compare final v2 with E1 on one set. This reports a difference and decides nothing."""
+    freeze.check(args.set)
+    sets, dataset = data.contract_sets(), data.load_dataset()
+    gold = data.load_gold(dataset, sets[args.set], sets, data.read_json("gates.json"))
+    contracts = {d["id"]: Contract(d["text"]) for d in dataset["documents"]
+                 if d["id"] in set(sets[args.set])}
+    e1_rows, v2_rows = ([load_run(n, gold) for n in names] for names in (args.e1, args.v2))
+    e1 = [{k: r["verdict"] for k, r in rows.items()} for rows in e1_rows]
+    single = [{k: r["verdict"] for k, r in rows.items()} for rows in v2_rows]
+    final = [with_quote_check(rows, contracts) for rows in v2_rows]
+    keys = ("f1", "precision", "recall", "recall_with_review", "accuracy", "errors")
+
+    def side(verdicts, rows):
+        scores = [score(gold, v) for v in verdicts]
+        by_rule = [score_by_rule(gold, v) for v in verdicts]
+        return {**{k: mean(s[k] for s in scores) for k in keys},
+                "cost_per_run": mean(sum(r["cost"] for r in run.values()) for run in rows),
+                "by_rule": {q: {k: [b[q][k] for b in by_rule] for k in ("fp", "fn")}
+                            for q in by_rule[0]}}
+
+    def difference(verdicts):
+        r = compare(gold, verdicts, e1)
+        return {"f1": [r["gain"], r["low"], r["high"]],
+                **{k: [r["change"][k], *r["change_intervals"][k]] for k in r["change"]}}
+
+    report = {"kind": "versions", "set": args.set, "contracts": len(sets[args.set]),
+              "e1": side(e1, e1_rows), "v2_single": side(single, v2_rows),
+              "v2_final": side(final, v2_rows), "difference": difference(final),
+              "difference_single": difference(single)}
+    (RUNS / f"{args.out}.json").write_text(json.dumps(report, indent=1) + "\n")
+    print(json.dumps({k: v for k, v in report.items() if k.startswith("diff")}, indent=1))
+
+
+def reference_totals(rows, gold):
+    """Return only the totals that may be published. No rows, and no results per rule."""
+    s = score(gold, {k: r["verdict"] for k, r in rows.items()})
+    total = lambda k: sum(r[k] for r in rows.values())
+    price = lambda written: cost_of(freeze.MODEL, total("input_tokens"), total("cached_tokens"),
+                                    written, total("output_tokens"))
+    contracts = len({c for c, _ in rows})
+    fresh = total("input_tokens") - total("cached_tokens")
+    return {**{k: s[k] for k in ("precision", "recall", "f1", "accuracy")},
+            # The file has no cache write count, so the cost is a range.
+            "cost_per_contract": [price(0) / contracts, price(fresh) / contracts],
+            "input_tokens_mean": total("input_tokens") / len(rows),
+            "output_tokens_mean": total("output_tokens") / len(rows)}
+
+
+def cmd_summary(args):
+    """Save the public summary of final v2 against the private reference files."""
+    sets, dataset = data.contract_sets(), data.load_dataset()
+    report = {"kind": "summary", "sets": {}}
+    for set_name, v2_name in (("comparison", "e2_run"), ("confirmation", "confirmation_run")):
+        freeze.check(set_name)
+        gold = data.load_gold(dataset, sets[set_name], sets, data.read_json("gates.json"))
+        contracts = {d["id"]: Contract(d["text"]) for d in dataset["documents"]
+                     if d["id"] in set(sets[set_name])}
+        reference = read_rows(data.ROOT / f"baseline_{set_name}.jsonl")
+        if reference.keys() != gold.keys():
+            raise SystemExit("The reference does not cover exactly the same checks.")
+        runs = [load_run(f"{v2_name}{i}", gold) for i in (1, 2, 3)]
+        final = [with_quote_check(rows, contracts) for rows in runs]
+        scores = [score(gold, v) for v in final]
+        rows = [r for run_rows in runs for r in run_rows.values()]
+        v2 = {**{k: mean(s[k] for s in scores) for k in ("precision", "recall", "f1", "accuracy")},
+              "cost_per_contract": sum(r["cost"] for r in rows) / len(runs) / len(contracts),
+              "input_tokens_mean": mean(r["input_tokens"] for r in rows),
+              "output_tokens_mean": mean(r["output_tokens"] for r in rows)}
+        old = reference_totals(reference, gold)
+        d = compare(gold, final, [{k: r["verdict"] for k, r in reference.items()}])
+        saved = (old["output_tokens_mean"] - v2["output_tokens_mean"]) * 17 \
+            * PRICES[freeze.MODEL]["output"] / 1e6
+        gaps = [c - v2["cost_per_contract"] for c in old["cost_per_contract"]]
+        report["sets"][set_name] = {
+            "contracts": len(contracts), "reference": old, "v2_final": v2,
+            "difference": {"f1": [d["gain"], d["low"], d["high"]],
+                           **{k: [d["change"][k], *d["change_intervals"][k]] for k in d["change"]}},
+            "cost_ratio": [v2["cost_per_contract"] / c for c in old["cost_per_contract"]],
+            "share_of_gap_from_output": sorted(saved / g for g in gaps)}
+    (RUNS / "reference_summary.json").write_text(json.dumps(report, indent=1) + "\n")
+    print(json.dumps(report, indent=1))
+
+
+def render_summary(report):
+    pct = lambda x: f"{100 * x:.1f}%"
+    pts = lambda x: f"{100 * x:+.1f}"
+    a, b = report["sets"]["comparison"], report["sets"]["confirmation"]
+    lines = [f"| | Comparison ({a['contracts']}): auditor | v2 | Difference | "
+             f"Confirmation ({b['contracts']}): auditor | v2 | Difference |",
+             "|---|---|---|---|---|---|---|"]
+    for key, label in (("f1", "**Violation F1**"), ("precision", "Violation precision"),
+                       ("recall", "Violation recall"), ("accuracy", "Accuracy, all verdicts")):
+        cells = []
+        for s in (a, b):
+            d, low, high = s["difference"][key]
+            cells += [pct(s["reference"][key]), pct(s["v2_final"][key]),
+                      f"{pts(d)} ({pts(low)} to {pts(high)}), {reading(low, high)}"]
+        lines.append(f"| {label} | " + " | ".join(cells) + " |")
+    cost, tokens = [], []
+    for s in (a, b):
+        low, high = s["reference"]["cost_per_contract"]
+        cost += [f"${low:.4f} to ${high:.4f}", f"${s['v2_final']['cost_per_contract']:.4f}",
+                 f"v2 costs {pct(min(s['cost_ratio']))} to {pct(max(s['cost_ratio']))}"]
+        tokens += [f"{s['reference']['output_tokens_mean']:.0f}",
+                   f"{s['v2_final']['output_tokens_mean']:.0f}",
+                   f"{pct(s['share_of_gap_from_output'][0])} to "
+                   f"{pct(s['share_of_gap_from_output'][1])} of the cost gap"]
+    return "\n".join(lines + ["| Cost per contract | " + " | ".join(cost) + " |",
+                              "| Mean output tokens per check | " + " | ".join(tokens) + " |"])
+
+
+def reading(low, high):
+    """An interval that includes zero shows no clear difference."""
+    return "no clear difference" if low <= 0 <= high else "v2 higher" if low > 0 else "v2 lower"
+
+
+def render_versions(r):
+    pct = lambda x: f"{100 * x:.1f}%"
+    pts = lambda x: f"{100 * x:+.1f}"
+    lines = [f"{r['contracts']} {r['set']} contracts, mean of 3 runs.", "",
+             "| | E1 | Final v2 | Difference, points (95% interval) | Reading |",
+             "|---|---|---|---|---|"]
+    for key, label in (("f1", "**Violation F1**"), ("precision", "Violation precision"),
+                       ("recall", "Violation recall"), ("accuracy", "Accuracy, all verdicts")):
+        d, low, high = r["difference"][key]
+        lines.append(f"| {label} | {pct(r['e1'][key])} | {pct(r['v2_final'][key])} | "
+                     f"{pts(d)} ({pts(low)} to {pts(high)}) | {reading(low, high)} |")
+    e1, v2 = r["e1"], r["v2_final"]
+    return "\n".join(lines + [
+        f"| Recall, counting review | {pct(e1['recall_with_review'])} | "
+        f"{pct(v2['recall_with_review'])} | | |",
+        f"| Errors per run | {e1['errors']:.0f} | {v2['errors']:.0f} | | |",
+        f"| Cost per run | ${e1['cost_per_run']:.2f} | ${v2['cost_per_run']:.2f} | | |"])
+
+
+def render_rules(r):
+    """Mean false alarms and missed violations per run, for the rules with the most errors."""
+    e1, v2 = r["e1"]["by_rule"], r["v2_final"]["by_rule"]
+    total = {q: sum(map(sum, (e1[q]["fp"], e1[q]["fn"], v2[q]["fp"], v2[q]["fn"]))) for q in e1}
+    lines = ["| Rule | False alarms, E1 | False alarms, v2 | Missed, E1 | Missed, v2 |",
+             "|---|---|---|---|---|"]
+    for q in sorted(total, key=total.get, reverse=True)[:6]:
+        lines.append(f"| {q} | " + " | ".join(
+            f"{mean(x):.1f}" for x in (e1[q]["fp"], v2[q]["fp"], e1[q]["fn"], v2[q]["fn"])) + " |")
+    return "\n".join(lines)
+
+
+def render_steps(reports):
+    """One row per experiment on the comparison set."""
+    pts = lambda x: f"{100 * x:+.1f}"
+    names = {"e2_vs_e1": ("E2: decision guide per rule", "E1"),
+             "e3_vs_e2": ("E3: labeled examples", "E2"),
+             "e4_vs_e2": ("E4: majority vote of 3 runs", "E2, single run"),
+             "e5_vs_e4": ("E5: stronger model where the runs disagree", "E4"),
+             "e6_quotes": ("E6: quote check without a model", "E2")}
+    lines = ["| Change | Compared with | Violation F1, points (95% interval) | Decision |",
+             "|---|---|---|---|"]
+    for key, (label, other) in names.items():
+        r = reports[key]
+        lines.append(f"| {label} | {other} | {pts(r['gain'])} ({pts(r['low'])} to {pts(r['high'])}) | "
+                     f"{'kept' if r['keep'] else 'dropped'} |")
+    return "\n".join(lines)
+
+
 def render_quotes(r):
     pct = lambda x: f"{100 * x:.1f}%"
     passed = lambda name: "pass" if r["checks"][name] else "fail"
@@ -244,6 +409,10 @@ def render_compare(r):
 
 def render(report):
     """Turn a score or compare file into Markdown tables."""
+    if report.get("kind") == "summary":
+        return render_summary(report)
+    if report.get("kind") == "versions":
+        return render_versions(report)
     if report.get("kind") == "quotes":
         return render_quotes(report)
     if "checks" in report:
@@ -275,14 +444,27 @@ def render(report):
 
 
 def cmd_log(args):
-    """Refill every <!-- name --> ... <!-- end --> block in EXPERIMENT_LOG.md from runs/name.json."""
-    path = data.ROOT / "EXPERIMENT_LOG.md"
+    """Refill every <!-- name --> ... <!-- end --> block in the log and README from runs/name.json.
+
+    "rules:name" gives the table per rule, and "steps" gives the table of all experiments.
+    """
+    load = lambda name: json.loads((RUNS / f"{name}.json").read_text())
 
     def fill(match):
-        report = json.loads((RUNS / f"{match[1]}.json").read_text())
-        return f"<!-- {match[1]} -->\n{render(report)}\n<!-- end -->"
+        name = match[1]
+        if name == "steps":
+            text = render_steps({n: load(n) for n in (
+                "e2_vs_e1", "e3_vs_e2", "e4_vs_e2", "e5_vs_e4", "e6_quotes")})
+        elif name.startswith("rules:"):
+            text = render_rules(load(name.removeprefix("rules:")))
+        else:
+            text = render(load(name))
+        return f"<!-- {name} -->\n{text}\n<!-- end -->"
 
-    path.write_text(re.sub(r"<!-- (\w+) -->\n.*?<!-- end -->", fill, path.read_text(), flags=re.S))
+    for file in ("EXPERIMENT_LOG.md", "README.md"):
+        path = data.ROOT / file
+        path.write_text(re.sub(r"<!-- ([\w:]+) -->\n.*?<!-- end -->", fill, path.read_text(),
+                               flags=re.S))
 
 
 def main():
@@ -329,13 +511,21 @@ def main():
     p.add_argument("--set", required=True)
     p.add_argument("--out", required=True)
     p.set_defaults(func=cmd_compare)
+    p = sub.add_parser("versions", help="compare final v2 with E1")
+    p.add_argument("--v2", nargs="+", required=True)
+    p.add_argument("--e1", nargs="+", required=True)
+    p.add_argument("--set", required=True)
+    p.add_argument("--out", required=True)
+    p.set_defaults(func=cmd_versions)
+    p = sub.add_parser("summary", help="save the public totals of the private reference")
+    p.set_defaults(func=cmd_summary)
     p = sub.add_parser("gate", help="compare the final v2 with a private reference file")
     p.add_argument("runs", nargs="+")
     p.add_argument("--reference", required=True)
     p.add_argument("--set", required=True)
     p.add_argument("--out", required=True)
     p.set_defaults(func=cmd_gate)
-    p = sub.add_parser("log", help="fill the tables in EXPERIMENT_LOG.md from score files")
+    p = sub.add_parser("log", help="fill the tables in the log and README from score files")
     p.set_defaults(func=cmd_log)
     args = parser.parse_args()
     args.func(args)

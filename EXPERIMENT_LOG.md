@@ -1,6 +1,6 @@
 # Experiment log
 
-The tables are filled by `python -m checker.cli log` from the score files in `runs/`. E1 is the public baseline.
+The tables are filled by `python -m checker.cli log` from the score files in `runs/`. E1 is the simple prompt that later changes build on.
 
 A change is kept only if, on the comparison set and averaged over runs, violation F1 rises by at least 2 points, at least 90% of bootstrap samples show a gain, violation recall falls by at most 2 points, and accuracy falls by at most 1 point.
 
@@ -439,4 +439,63 @@ Set: confirmation, 80 contracts. Mean violation F1: **78.5%** (95% interval 73.8
 | nda-18 | 0 | 0, 0, 0 | 0, 0, 0 | 95.4% |
 | nda-19 | 1 | 0, 0, 0 | 11, 11, 11 | 77.1% |
 | nda-20 | 43 | 1, 1, 1 | 8, 8, 7 | 89.2% |
+<!-- end -->
+
+## Extra run: E1 on confirmation (2026-12-28)
+
+This run was added after the confirmation result was known. It was not in the plan. E1 and v2 were not changed. It has 3 runs with a limit of $1, and nothing was decided or tuned from it.
+
+There is no clear difference in violation F1, precision or recall. Accuracy over all verdicts is higher for v2. The gain in F1 that the guide showed on the comparison set, where it was chosen, did not appear here.
+
+### Confirmation set
+
+<!-- confirmation_v2_vs_e1 -->
+80 confirmation contracts, mean of 3 runs.
+
+| | E1 | Final v2 | Difference, points (95% interval) | Reading |
+|---|---|---|---|---|
+| **Violation F1** | 80.8% | 78.5% | -2.3 (-6.2 to +1.5) | no clear difference |
+| Violation precision | 72.9% | 70.0% | -2.8 (-8.0 to +2.1) | no clear difference |
+| Violation recall | 90.6% | 89.3% | -1.3 (-5.0 to +2.3) | no clear difference |
+| Accuracy, all verdicts | 86.0% | 89.0% | +3.0 (+1.4 to +4.6) | v2 higher |
+| Recall, counting review | 90.6% | 90.6% | | |
+| Errors per run | 0 | 0 | | |
+| Cost per run | $0.18 | $0.18 | | |
+<!-- end -->
+
+### Comparison set, for reference
+
+This table uses final v2, with the quote check. The decision table in E2 uses single runs without it.
+
+<!-- comparison_v2_vs_e1 -->
+100 comparison contracts, mean of 3 runs.
+
+| | E1 | Final v2 | Difference, points (95% interval) | Reading |
+|---|---|---|---|---|
+| **Violation F1** | 79.7% | 83.2% | +3.6 (+0.3 to +7.0) | v2 higher |
+| Violation precision | 75.5% | 75.4% | -0.1 (-4.1 to +3.9) | no clear difference |
+| Violation recall | 84.3% | 92.9% | +8.6 (+4.3 to +12.9) | v2 higher |
+| Accuracy, all verdicts | 86.8% | 89.7% | +2.9 (+1.7 to +4.2) | v2 higher |
+| Recall, counting review | 84.3% | 93.2% | | |
+| Errors per run | 0 | 0 | | |
+| Cost per run | $0.23 | $0.20 | | |
+<!-- end -->
+
+## v2 against the auditor from my internship (2026-12-28)
+
+The reference is the first step of the auditor from my internship, run later on public data. Only its totals are published. The goal was a violation F1 at least 5 points higher. **It was not reached.** On the confirmation set there is no clear difference in F1.
+
+Before confirmation, a gate asked for at least 2 points more F1 on the comparison set. v2 passed it, but the interval included zero. The gain did not appear on the confirmation set, so the holdout was not opened.
+
+Accuracy is higher on both sets, but it was not the main metric set in advance. Both systems use the same model, the same reasoning effort and one call per rule.
+
+<!-- reference_summary -->
+| | Comparison (100): auditor | v2 | Difference | Confirmation (80): auditor | v2 | Difference |
+|---|---|---|---|---|---|---|
+| **Violation F1** | 80.3% | 83.2% | +2.9 (-0.7 to +6.7), no clear difference | 78.9% | 78.5% | -0.4 (-4.8 to +3.8), no clear difference |
+| Violation precision | 78.9% | 75.4% | -3.6 (-8.7 to +1.4), no clear difference | 72.6% | 70.0% | -2.5 (-8.2 to +3.1), no clear difference |
+| Violation recall | 81.7% | 92.9% | +11.2 (+7.0 to +15.9), v2 higher | 86.5% | 89.3% | +2.8 (-1.2 to +6.9), no clear difference |
+| Accuracy, all verdicts | 85.4% | 89.7% | +4.4 (+2.9 to +5.9), v2 higher | 83.7% | 89.0% | +5.3 (+3.6 to +7.0), v2 higher |
+| Cost per contract | $0.0106 to $0.0109 | $0.0020 | v2 costs 18.8% to 19.3% | $0.0108 to $0.0112 | $0.0023 | v2 costs 20.5% to 21.1% |
+| Mean output tokens per check | 1055 | 133 | 88.8% to 92.1% of the cost gap | 1073 | 134 | 89.9% to 93.5% of the cost gap |
 <!-- end -->

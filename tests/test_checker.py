@@ -176,6 +176,20 @@ def test_freeze_blocks_changes(tmp_path, monkeypatch):
         freeze.check("holdout")
 
 
+def test_reading_of_intervals():
+    assert cli.reading(-0.01, 0.05) == cli.reading(0.0, 0.05) == "no clear difference"
+    assert cli.reading(0.01, 0.05) == "v2 higher" and cli.reading(-0.05, -0.01) == "v2 lower"
+
+
+def test_reference_summary_has_totals_only():
+    gold = {(1, "nda-1"): "violation", (1, "nda-2"): "compliant"}
+    rows = {k: {"verdict": v, "input_tokens": 100, "cached_tokens": 50, "output_tokens": 10}
+            for k, v in gold.items()}
+    assert set(cli.reference_totals(rows, gold)) == {
+        "precision", "recall", "f1", "accuracy", "cost_per_contract", "input_tokens_mean",
+        "output_tokens_mean"}
+
+
 # Quotes
 
 TEXT = """3.1 The Recipient shall not copy any Confidential Infor-
