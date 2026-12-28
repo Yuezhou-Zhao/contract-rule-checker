@@ -197,6 +197,14 @@ def test_damage():
         ("number", "shall not wait five (6) days")]
 
 
+def test_quote_check_sends_bad_quotes_to_review():
+    rows = {(1, "nda-1"): {"verdict": "violation", "quote": "shall not copy any"},
+            (1, "nda-2"): {"verdict": "violation", "quote": "made up words"},
+            (1, "nda-3"): {"verdict": "not_mentioned", "quote": ""}}
+    assert list(cli.with_quote_check(rows, {1: Contract(TEXT)}).values()) == [
+        "violation", "needs_review", "not_mentioned"]
+
+
 # Prompts
 
 def test_guides_cover_every_rule_and_only_add_text():

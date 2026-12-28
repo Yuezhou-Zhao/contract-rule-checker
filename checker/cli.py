@@ -142,6 +142,45 @@ def cmd_quotes(args):
     print(json.dumps(report, indent=1))
 
 
+def with_quote_check(rows, contracts):
+    """Return the final verdicts: an answer with a bad quote goes to review."""
+    return {k: "needs_review" if check_answer(r["verdict"], r["quote"], contracts[k[0]])
+            else r["verdict"] for k, r in rows.items()}
+
+
+def cmd_gate(args):
+    """Compare the final v2 with a private reference file, with the same scoring code.
+
+    The result goes to private/, which is not in git.
+    """
+    gates = data.read_json("gates.json")
+    if not gates["e5_decided"]:
+        raise SystemExit("The reference must not be scored before E5 is decided.")
+    sets, dataset = data.contract_sets(), data.load_dataset()
+    gold = data.load_gold(dataset, sets[args.set], sets, gates)
+    contracts = {d["id"]: Contract(d["text"]) for d in dataset["documents"]
+                 if d["id"] in set(sets[args.set])}
+    reference = read_rows(data.ROOT / args.reference)
+    if reference.keys() != gold.keys():
+        raise SystemExit("The reference does not cover exactly the same checks.")
+    old = {k: r["verdict"] for k, r in reference.items()}
+    runs = [load_run(n, gold) for n in args.runs]
+    single = [{k: r["verdict"] for k, r in rows.items()} for rows in runs]
+    final = [with_quote_check(rows, contracts) for rows in runs]
+    keys = ("f1", "precision", "recall", "recall_with_review", "accuracy", "errors")
+    average = lambda vs: {k: mean(score(gold, v)[k] for v in vs) for k in keys}
+    result = compare(gold, final, [old])
+    report = {"set": args.set, "reference": average([old]), "v2_single": average(single),
+              "v2_final": average(final), "final_against_reference": result,
+              "single_against_reference": compare(gold, single, [old]),
+              "reference_by_rule": score_by_rule(gold, old),
+              "v2_final_by_rule": [score_by_rule(gold, v) for v in final],
+              "gate": result["gain"] >= 0.02 - 1e-9}
+    (data.ROOT / "private").mkdir(exist_ok=True)
+    (data.ROOT / "private" / f"{args.out}.json").write_text(json.dumps(report, indent=1) + "\n")
+    print(json.dumps({k: v for k, v in report.items() if "by_rule" not in k}, indent=1))
+
+
 def render_quotes(r):
     pct = lambda x: f"{100 * x:.1f}%"
     passed = lambda name: "pass" if r["checks"][name] else "fail"
@@ -269,6 +308,12 @@ def main():
     p.add_argument("--set", required=True)
     p.add_argument("--out", required=True)
     p.set_defaults(func=cmd_compare)
+    p = sub.add_parser("gate", help="compare the final v2 with a private reference file")
+    p.add_argument("runs", nargs="+")
+    p.add_argument("--reference", required=True)
+    p.add_argument("--set", required=True)
+    p.add_argument("--out", required=True)
+    p.set_defaults(func=cmd_gate)
     p = sub.add_parser("log", help="fill the tables in EXPERIMENT_LOG.md from score files")
     p.set_defaults(func=cmd_log)
     args = parser.parse_args()
