@@ -1,89 +1,89 @@
 {
- "note": "The author email of these local commits was changed on 2026-12-28, before any push. Files, dates, messages and order did not change. freeze.json names an old commit, so use this map to find it.",
+ "note": "The author name and email of these commits were changed on 2026-12-28. Files, dates, messages and order did not change. freeze.json names an old commit, so use this map to find it.",
  "commits": [
   {
    "old": "1886bb17699c825983a2e28657d85be00f8c3caf",
-   "new": "4c7125c00ad440bf895a6f87a34937690097cb7c",
+   "new": "8b7df0e6f2d0347c5fda4207fe5f9af77951bd82",
    "message": "Add checker, scoring, tests and development split"
   },
   {
    "old": "d198ba89c6fd7bd4b9ea0b358f6495e76d89d417",
-   "new": "b3b67f62bacddd108fd38332e5499b94c42e8b7f",
+   "new": "32671dfa760d519d6a27d9b236d552b14e47f95f",
    "message": "Add E1 results and experiment log"
   },
   {
    "old": "6e270e8baddc756c4452651d2ed2e25a1f57df63",
-   "new": "c485e3d9c3fb4a0a0bdd1617d6b06c168852c925",
+   "new": "f796de254b7ede7cb10e414f3da93efbd57e3ad7",
    "message": "Freeze E2 guide (draft 2) before the comparison runs"
   },
   {
    "old": "f20347ca324d7487415e8ab582ce5d01f6c95efd",
-   "new": "c3ac1b9863c77cb86d042ea95a38691e11e77b3f",
+   "new": "27c0c3b7abf8bd803b516422f6ffd475aa4b4bce",
    "message": "Add E2 results: keep the decision guide"
   },
   {
    "old": "2193ce07d39cc586b38008df0d15f3246f233a17",
-   "new": "3ff9e50b1e95236344123d530e1d887cac47165d",
+   "new": "df1b748833ce2489694cf3b98a628f26e6ac4446",
    "message": "Freeze E3 examples before the runs"
   },
   {
    "old": "848b98b1b935a2247e4f38eb3c51c0f4d2b5a84e",
-   "new": "e9a5cdbc09ab0660bd408197019010017c1b51e9",
+   "new": "334187ece4653f73ed6f919c8991c61cd54f4df1",
    "message": "Add E3 results: drop the examples"
   },
   {
    "old": "ce69d5c1a0439dbde6e6d7321cd5296d2a02edab",
-   "new": "77b1b0c7d39d7ac4848f7b3adde457ec82766746",
+   "new": "14336979252e7347e33b1e475e96c2fe608c5723",
    "message": "Add E4 results: drop the majority vote"
   },
   {
    "old": "756a1399a6825574b2d2ab6478c9f717e9fe717e",
-   "new": "db2c64673b4330f89429a6ae87b91ed274576c72",
+   "new": "79ab1004b64b8088cb298c996562ee401bf73815",
    "message": "Add escalation of disagreements to a stronger model"
   },
   {
    "old": "2efcf52310d1b0c2a6386dfffbf574e5c8e11f10",
-   "new": "8b592af5553b11839d06761ab59ce9f13de65e53",
+   "new": "4f5a9a8c46222babcccfade1981dd6a073419698",
    "message": "Add E5 results: drop the stronger model step"
   },
   {
    "old": "0357a6ecc183153054e9e5e3f6d8871878806b45",
-   "new": "abed6e9dccb5495b190ed83986850b0f9fb216e5",
+   "new": "d6c747201c73088573240288a90d7883bc9f076d",
    "message": "Freeze quote checker before the comparison check"
   },
   {
    "old": "122580c47fefe9706dfd0893be5803c32dd0c3b7",
-   "new": "3ccd6d385ad6a9318d9399c94f3402d79e532f1c",
+   "new": "6f5e9e32ec64dd66f46aa073fff0b9238f979e4e",
    "message": "Add E6 results: keep the quote checker"
   },
   {
    "old": "dc7917b048f4dd322d7ff0ed1a4fb866afd0fd65",
-   "new": "f47675d5b5a82e4719288f7516d38e965af0cb4a",
+   "new": "7b2b3eba4485b083d0a4fa5141bf7f1cd4043891",
    "message": "Add a command that compares v2 with a private reference file"
   },
   {
    "old": "966e77acc56076318f302981a111f667dd5ebffc",
-   "new": "13a477df5fbba8ea50f05bede9314e4ee17e2163",
+   "new": "8fff73d5d1232f8414926fbacb7e8f944b70ffe2",
    "message": "Add paired intervals, cost and freeze checks"
   },
   {
    "old": "9487230e3edcc0a5d9349d05de3400866b1645e6",
-   "new": "09f05d3c0bb7d04e1b78780d6fff6858af685081",
+   "new": "4089420a840afde5bc81a0ea1fbbaf1ad87bdb8f",
    "message": "Freeze v2 before confirmation"
   },
   {
    "old": "7537ff2fd54e009b35edd87442cdba4f287d4f26",
-   "new": "24acc250ffdf2ee157f949f97a09dca9be3e9df2",
+   "new": "54103064a35251cd7ff76db924bf946d8204d632",
    "message": "Add confirmation results of frozen v2"
   },
   {
    "old": "9d31c884ed92f6222139e476c8b2ab290ecb7f72",
-   "new": "3929b3ff51aa2c6722375e0ce3f1ca9b9052717f",
+   "new": "dd512177775a7b5b55039c352280140c95f95402",
    "message": "Allow one extra E1 run on confirmation, limit 1 dollar"
   },
   {
    "old": "c1eb440eb7b3ca93ee1418ce7989acc7c6024940",
-   "new": "e2c7d327641b00873d96b5dc6ca4fc69e4601439",
+   "new": "535d891db6586b2c990245f060c554a3faa1ee8d",
    "message": "Add extra E1 run, auditor totals and final README"
   }
  ]

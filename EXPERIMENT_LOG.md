@@ -568,4 +568,4 @@ Only `train.json` of ContractNLI is used. The code checks it against the SHA-256
 | confirmation | 80 | check the frozen version |
 | holdout | 123 | not opened |
 
-`gates.json` locks the labels of later sets in code. `freeze.json` holds the hashes of the frozen version. Its commit hash is from before a change of the commit email; `commit_map.json` gives the new one. The answers and scores of v2 and E1 are in `runs/`. For the auditor, only totals are published.
+`gates.json` locks the labels of later sets in code. `freeze.json` holds the hashes of the frozen version. Its commit hash is from before a change of the commit name and email; `commit_map.json` gives the new one. The answers and scores of v2 and E1 are in `runs/`. For the auditor, only totals are published.
