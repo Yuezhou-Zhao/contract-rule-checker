@@ -34,6 +34,8 @@ uv run python -m checker.cli run e1_draft --step e1 --set dev_draft
 uv run python -m checker.cli score e1_draft --set dev_draft --out e1_draft_scores
 ```
 
+`checker.cli quotes` checks that each quote is really in the contract, and sends answers with a bad quote to review.
+
 All runs share one cost ledger with a limit per step and a total limit of $29. A stopped run continues from the saved answers.
 
 ## Limits

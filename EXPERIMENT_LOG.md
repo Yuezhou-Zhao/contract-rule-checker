@@ -379,3 +379,24 @@ Set: comparison, 100 contracts. Mean violation F1: **84.5%** (95% interval 80.4%
 | nda-19 | 3 | 0 | 8 | 83.0% |
 | nda-20 | 49 | 0 | 11 | 89.0% |
 <!-- end -->
+
+## E6: quote checker (2026-12-28)
+
+A check without a model: the quote must be in the contract word for word. It may join several passages, but each must be long enough, and no "not" may be missing next to a passage. A compliant or violation answer with a bad quote goes to review. A missing clause needs no quote. The checker was written with the draft set only and frozen before the comparison check.
+
+The test damages every quote that passes the check, one change at a time: a number is changed, or a negation is removed. Each kind must reach 95%. False flags are counted among correct answers that have a quote.
+
+The check shows that a quote is real. It does not show that the quote supports the verdict. It is a safety feature and is not meant to raise F1.
+
+### Decision: E2 with the quote checker
+
+<!-- e6_quotes -->
+Set: comparison. Runs: e2_run1, e2_run2, e2_run3. Decision: **keep**.
+
+| Check | Result | |
+|---|---|---|
+| Caught, changed number | 1139 of 1149 (99.1%) | pass |
+| Caught, removed negation | 2290 of 2304 (99.4%) | pass |
+| Correct answers sent to review | 27 of 2941 (0.9%) | pass |
+| Violation F1, points | +0.1 | pass |
+<!-- end -->

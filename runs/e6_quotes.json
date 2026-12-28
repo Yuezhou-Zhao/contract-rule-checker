@@ -1,0 +1,45 @@
+{
+ "kind": "quotes",
+ "set": "comparison",
+ "runs_checked": [
+  "e2_run1",
+  "e2_run2",
+  "e2_run3"
+ ],
+ "damaged": {
+  "number": 1149,
+  "negation": 2304
+ },
+ "caught": {
+  "number": 1139,
+  "negation": 2290
+ },
+ "caught_share": {
+  "number": 0.9912967798085291,
+  "negation": 0.9939236111111112
+ },
+ "correct_with_quote": 2941,
+ "correct_flagged": 27,
+ "flagged_share": 0.009180550833049982,
+ "flag_reasons": {
+  "not_in_contract": 34,
+  "dropped_negation": 1
+ },
+ "f1_after": 0.8322491725211613,
+ "recall_with_review": 0.9323432343234324,
+ "gain": 0.001356327093186227,
+ "low": -0.0035676553681031065,
+ "high": 0.008765779446682775,
+ "share_positive": 0.5848,
+ "change": {
+  "precision": 0.004371849356427204,
+  "recall": -0.0033003300330032292,
+  "accuracy": -0.0052941176470587825
+ },
+ "checks": {
+  "catch": true,
+  "false_flags": true,
+  "f1_loss": true
+ },
+ "keep": true
+}
