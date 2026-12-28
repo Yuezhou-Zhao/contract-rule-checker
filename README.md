@@ -130,7 +130,7 @@ The code checks the file against the SHA-256 in `splits.json`.
 | confirmation | 80 | check the frozen version |
 | holdout | 123 | not opened |
 
-`gates.json` locks the labels of later sets in code. `freeze.json` holds the hashes of the frozen version.
+`gates.json` locks the labels of later sets in code. `freeze.json` holds the hashes of the frozen version. Its commit hash is from before a change of the commit email; `commit_map.json` gives the new one.
 
 ## Use
 
