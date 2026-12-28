@@ -1,0 +1,61 @@
+"""Run one prompt over a set of contracts and save every answer as a JSONL row."""
+import json
+import threading
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+
+from .client import ask
+from .prompts import build_prompt, prompt_hash
+
+
+def read_rows(path):
+    """Return {(contract_id, rule_id): row}. A later row replaces an earlier one."""
+    if not path.exists():
+        return {}
+    rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    return {(r["contract_id"], r["rule_id"]): r for r in rows}
+
+
+def run(api, ledger, step, model, prompt_name, dataset, contract_ids, path, workers=20,
+        rules=None):
+    """Check all rules. Finished rows are skipped, so a stopped run can resume."""
+    done = read_rows(path)
+    phash = prompt_hash(prompt_name)
+    if any(r["prompt_hash"] != phash or r["requested_model"] != model for r in done.values()):
+        raise ValueError(f"{path.name} was made with another prompt or model")
+    texts = {d["id"]: d["text"] for d in dataset["documents"]}
+    rules = rules or sorted(dataset["labels"])
+    todo = {}
+    for c in contract_ids:
+        left = [r for r in rules if done.get((c, r), {}).get("verdict", "error") == "error"]
+        if left:
+            todo[c] = left
+    lock = threading.Lock()
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    def one(contract_id, rule_id):
+        hypothesis = dataset["labels"][rule_id]["hypothesis"]
+        contract, question = build_prompt(prompt_name, texts[contract_id], hypothesis)
+        answer = ask(api, ledger, step, model, contract, question)
+        row = {"contract_id": contract_id, "rule_id": rule_id, **answer,
+               "requested_model": model, "prompt": prompt_name, "prompt_hash": phash}
+        with lock, path.open("a") as f:
+            f.write(json.dumps(row) + "\n")
+        return contract_id
+
+    # The first rule of a contract fills the cache. The other rules start after it.
+    with ThreadPoolExecutor(workers) as pool:
+        first = {pool.submit(one, c, left[0]) for c, left in todo.items()}
+        rest, pending = set(), set(first)
+        try:
+            while pending:
+                finished, pending = wait(pending, return_when=FIRST_COMPLETED)
+                for f in finished:
+                    contract_id = f.result()
+                    if f in first:
+                        new = {pool.submit(one, contract_id, r) for r in todo[contract_id][1:]}
+                        rest |= new
+                        pending |= new
+        except BaseException:
+            pool.shutdown(wait=True, cancel_futures=True)
+            raise
+    return read_rows(path)

@@ -1,0 +1,182 @@
+import json
+from types import SimpleNamespace as NS
+
+import httpx2
+import openai
+import pytest
+
+from checker import client, data, pipeline, prompts
+from checker.score import compare, score
+
+GATES = {"e5_decided": False, "config_frozen": False, "holdout_approved": False}
+SPLITS = {"confirmation": [2], "holdout": [3]}
+
+
+def dataset(ids=(1, 2, 3)):
+    notes = {"nda-1": {"choice": "Contradiction", "spans": [0]},
+             "nda-2": {"choice": "NotMentioned", "spans": []},
+             "nda-3": {"choice": "Entailment", "spans": [0]}}
+    return {"documents": [{"id": i, "text": f"contract {i}",
+                           "annotation_sets": [{"annotations": notes}]} for i in ids],
+            "labels": {r: {"hypothesis": f"H {r}"} for r in notes}}
+
+
+class FakeAPI:
+    """Returns the given replies in order, then repeats the last one."""
+
+    def __init__(self, *replies):
+        self.replies, self.prompts = list(replies), []
+        self.chat = NS(completions=NS(create=self.create))
+
+    def create(self, **kw):
+        self.prompts.append(kw["messages"][0]["content"])  # [contract, question]
+        reply = self.replies.pop(0) if len(self.replies) > 1 else self.replies[0]
+        if isinstance(reply, Exception):
+            raise reply
+        return NS(model="fake-model", choices=[NS(finish_reason="stop", message=NS(content=reply))],
+                  usage=NS(prompt_tokens=1000, completion_tokens=100,
+                           prompt_tokens_details=NS(cached_tokens=600, cache_write_tokens=300)))
+
+
+GOOD = json.dumps({"verdict": "violation", "quote": "x"})
+
+
+def api_error(kind, status):
+    request = httpx2.Request("POST", "http://test")
+    return kind("no", response=httpx2.Response(status, request=request), body=None)
+
+
+def lost_connection(cause):
+    error = openai.APIConnectionError(request=httpx2.Request("POST", "http://test"))
+    error.__cause__ = cause
+    return error
+
+
+@pytest.fixture
+def ledger(tmp_path):
+    return client.Ledger(tmp_path / "ledger.sqlite")
+
+
+def ask(api, ledger):
+    return client.ask(api, ledger, "e1", "gpt-6-luna", "c", "q", sleep=lambda s: None)
+
+
+# Labels
+
+def test_locked_splits_cannot_be_read():
+    for contract in (2, 3):
+        with pytest.raises(data.LockedSplit):
+            data.load_gold(dataset(), [1, contract], SPLITS, GATES)
+    with pytest.raises(data.LockedSplit):
+        data.load_gold(dataset(), [3], SPLITS, {**GATES, "config_frozen": True})
+    assert data.load_gold(dataset(), [1], SPLITS, GATES) == {
+        (1, "nda-1"): "violation", (1, "nda-2"): "not_mentioned", (1, "nda-3"): "compliant"}
+
+
+def test_split_keeps_similar_contracts_together():
+    text = "one two three four five six seven eight nine ten"
+    texts = {1: text, 2: text + " eleven", 3: "a b c d e f g", 4: "h i j k l m n"}
+    groups = data.group_similar(texts)
+    assert sorted(map(sorted, groups)) == [[1, 2], [3], [4]]
+    parts = data.split_groups(groups, {"a": 2, "b": 2})
+    assert sorted(parts["a"] + parts["b"]) == [1, 2, 3, 4]
+    assert any({1, 2} <= set(p) for p in parts.values())
+
+
+def test_saved_split_is_valid():
+    splits = data.read_json("splits.json")["splits"]
+    parts = data.read_json("dev_split.json")["splits"]
+    ids = data.read_json("comparison_ids.json")["contract_ids"]
+    assert sorted(sum(parts.values(), [])) == sorted(splits["development"])
+    assert len(ids) == len(set(ids)) == 100
+    assert set(ids) == set(splits["screening"]) | set(parts["dev_check"])
+
+
+# Scoring
+
+def test_score_counts():
+    gold = {(1, "nda-1"): "violation", (1, "nda-2"): "violation", (1, "nda-3"): "violation",
+            (1, "nda-4"): "violation", (2, "nda-1"): "compliant", (2, "nda-2"): "not_mentioned"}
+    verdicts = {(1, "nda-1"): "violation", (1, "nda-2"): "needs_review", (1, "nda-3"): "error",
+                (2, "nda-1"): "violation", (2, "nda-2"): "not_applicable"}
+    s = score(gold, verdicts)  # (1, nda-4) is missing
+    assert (s["tp"], s["fp"], s["fn"], s["errors"]) == (1, 1, 3, 2)
+    assert s["precision"] == 0.5 and s["recall"] == 0.25 and s["recall_with_review"] == 0.5
+    assert s["f1"] == pytest.approx(1 / 3) and s["accuracy"] == pytest.approx(1 / 6)
+
+
+def test_compare_is_paired():
+    gold = {(c, "nda-1"): "violation" for c in range(20)}
+    good = dict.fromkeys(gold, "violation")
+    half = {k: "violation" if k[0] % 2 else "compliant" for k in gold}
+    same = compare(gold, [half], [half], samples=200)
+    assert same["gain"] == same["low"] == same["high"] == 0
+    better = compare(gold, [good, good], [half], samples=200)
+    assert better["gain"] == pytest.approx(1 / 3) and better["share_positive"] == 1
+
+
+# Budget and calls
+
+def test_budget_limits(tmp_path):
+    ledger = client.Ledger(tmp_path / "l.sqlite", total_limit=1.0, step_limits={"a": 0.6, "b": 9})
+    first = ledger.reserve("a", 0.5)
+    with pytest.raises(client.BudgetExceeded):
+        ledger.reserve("a", 0.2)  # step limit
+    with pytest.raises(client.BudgetExceeded):
+        client.Ledger(ledger.path, 1.0, {"b": 9}).reserve("b", 0.6)  # shared total limit
+    ledger.settle(first, 0.1)
+    ledger.reserve("a", 0.2)
+    assert ledger.spent()["a"] == pytest.approx(0.3)
+
+
+def test_step_limits_fit_the_total():
+    assert sum(client.STEP_LIMITS.values()) <= client.TOTAL_LIMIT + 1e-9 < 30
+
+
+def test_answer_and_cost(ledger):
+    out = ask(FakeAPI(GOOD), ledger)
+    assert (out["verdict"], out["quote"], out["model"]) == ("violation", "x", "fake-model")
+    assert out["cost"] == pytest.approx((100 * 0.10 + 300 * 0.125 + 600 * 0.01 + 100 * 0.5) / 1e6)
+    assert ledger.spent()["e1"] == pytest.approx(out["cost"])
+
+
+def test_rate_limit_is_retried_and_free(ledger):
+    out = ask(FakeAPI(api_error(openai.RateLimitError, 429), GOOD), ledger)
+    assert out["verdict"] == "violation" and len(out["retries"]) == 1
+    assert ledger.spent()["e1"] == pytest.approx(out["cost"])
+
+
+def test_lost_connection_keeps_its_reservation_if_it_may_be_billed(ledger):
+    out = ask(FakeAPI(lost_connection(httpx2.ConnectError("x")), GOOD), ledger)
+    assert ledger.spent()["e1"] == pytest.approx(out["cost"])  # never sent, so free
+    ask(FakeAPI(lost_connection(httpx2.ReadError("x")), GOOD), ledger)
+    assert ledger.spent()["e1"] > 0.004
+
+
+def test_bad_answer_is_asked_once_more_then_error(ledger):
+    out = ask(FakeAPI("not json"), ledger)
+    assert (out["verdict"], out["n_calls"]) == ("error", 2)
+    assert ledger.spent()["e1"] == pytest.approx(out["cost"])
+
+
+def test_bad_request_stops_the_run(ledger):
+    with pytest.raises(openai.BadRequestError):
+        ask(FakeAPI(api_error(openai.BadRequestError, 400)), ledger)
+
+
+def test_run_resumes_and_puts_contract_first(ledger, tmp_path):
+    api, path = FakeAPI(GOOD), tmp_path / "run.jsonl"
+    args = (ledger, "e1", "gpt-6-luna", "simple", dataset())
+    assert len(pipeline.run(api, *args, [1], path)) == 3
+    assert len(pipeline.run(api, *args, [1, 2], path)) == 6
+    assert len(api.prompts) == 6  # contract 1 was not asked again
+    start = prompts.CONTRACT.format(text="contract 1")
+    first_parts = [p[0] for p in api.prompts]
+    assert sum(p["text"] == start and "prompt_cache_breakpoint" in p for p in first_parts) == 3
+
+
+def test_run_refuses_a_mixed_file(ledger, tmp_path):
+    path = tmp_path / "run.jsonl"
+    pipeline.run(FakeAPI(GOOD), ledger, "e1", "gpt-6-luna", "simple", dataset(), [1], path)
+    with pytest.raises(ValueError):
+        pipeline.run(FakeAPI(GOOD), ledger, "e1", "gpt-6.1-terra", "simple", dataset(), [1], path)
