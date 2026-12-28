@@ -127,15 +127,31 @@ def test_keep_rule_needs_every_check():
 # Prompts
 
 def test_guides_cover_every_rule_and_only_add_text():
-    for name in (p for p in prompts.PROMPTS if p.startswith("guide")):
-        if not (prompts.RULES / f"{name}.json").exists():
-            continue
+    for name in ("guide_v1", "guide_v2"):
         guides = json.loads(prompts.guide_text(name))
         assert len(guides) == 17
         contract, question = prompts.build_prompt(name, "T", "nda-7", "H")
         assert (contract, question[: question.index("\n\nDecision guide")]) == \
             prompts.build_prompt("simple", "T", "nda-7", "H")
         assert guides["nda-7"] in question
+
+
+def test_examples_only_add_text_to_the_guide_prompt():
+    items = json.loads(prompts.examples_text("examples"))
+    assert len(items) == 17
+    old = prompts.build_prompt("guide_v2", "T", "nda-7", "H")
+    new = prompts.build_prompt("examples", "T", "nda-7", "H")
+    assert new[0] == old[0] and new[1].startswith(old[1])
+    assert all(e["passage"] in new[1] for e in items["nda-7"])
+
+
+def test_bad_examples_are_refused():
+    sets = {**SPLITS, "dev_examples": [1]}
+    good = {"contract_id": 1, "label": "violation", "passage": "contract 1"}
+    data.check_examples({"nda-1": [good, good]}, dataset(), sets, GATES)
+    for bad in ({"contract_id": 4}, {"label": "compliant"}, {"passage": "other words"}):
+        with pytest.raises(ValueError):
+            data.check_examples({"nda-1": [good, {**good, **bad}]}, dataset(), sets, GATES)
 
 
 # Budget and calls

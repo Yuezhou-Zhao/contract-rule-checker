@@ -19,11 +19,16 @@ def cmd_split(args):
 
 def cmd_run(args):
     import openai
+    from .prompts import examples_text
+    sets, dataset = data.contract_sets(), data.load_dataset()
+    raw = examples_text(args.prompt)
+    if raw:
+        data.check_examples(json.loads(raw), dataset, sets, data.read_json("gates.json"))
     ledger = Ledger(RUNS / "ledger.sqlite")
     api = openai.OpenAI(max_retries=0, timeout=180)  # ask() does the retries, so all are counted
-    ids = data.contract_sets()[args.set][: args.limit]
+    ids = sets[args.set][: args.limit]
     path = RUNS / f"{args.name}.jsonl"
-    rows = run(api, ledger, args.step, args.model, args.prompt, data.load_dataset(), ids, path,
+    rows = run(api, ledger, args.step, args.model, args.prompt, dataset, ids, path,
                args.workers, args.rules)
     errors = sum(r["verdict"] == "error" for r in rows.values())
     print(f"{path.name}: {len(rows)} rows, {errors} errors. Ledger: {ledger.spent()}")

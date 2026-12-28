@@ -40,22 +40,39 @@ ANSWER_FORMAT = {
 
 GUIDED = SIMPLE + "\n\nDecision guide for this statement:\n{guide}"
 
-PROMPTS = {"simple": SIMPLE, "guide_v1": GUIDED, "guide_v2": GUIDED}
+EXAMPLES = GUIDED + "\n\nLabeled passages from other contracts (not from this contract):\n{examples}"
+
+# Each prompt: its text, and the guide file it uses.
+PROMPTS = {"simple": SIMPLE, "guide_v1": GUIDED, "guide_v2": GUIDED, "examples": EXAMPLES}
+GUIDE_FILES = {"guide_v1": "guide_v1.json", "guide_v2": "guide_v2.json",
+               "examples": "guide_v2.json"}
 RULES = Path(__file__).resolve().parent.parent / "rules"
 
 
 def guide_text(name):
     """Return the raw guide file of a prompt, or "" if the prompt has no guide."""
-    return (RULES / f"{name}.json").read_text() if "{guide}" in PROMPTS[name] else ""
+    return (RULES / GUIDE_FILES[name]).read_text() if name in GUIDE_FILES else ""
+
+
+def examples_text(name):
+    """Return the raw examples file, or "" if the prompt has no examples."""
+    return (RULES / "examples.json").read_text() if "{examples}" in PROMPTS[name] else ""
+
+
+def format_examples(items):
+    return "\n".join(f'- "{e["passage"]}"\n  Verdict: {e["label"]}' for e in items)
 
 
 def build_prompt(name, text, rule_id, hypothesis):
     """Return (contract part, question part)."""
     raw = guide_text(name)
     guide = json.loads(raw)[rule_id] if raw else ""
-    return CONTRACT.format(text=text), PROMPTS[name].format(hypothesis=hypothesis, guide=guide)
+    raw = examples_text(name)
+    examples = format_examples(json.loads(raw)[rule_id]) if raw else ""
+    return CONTRACT.format(text=text), PROMPTS[name].format(
+        hypothesis=hypothesis, guide=guide, examples=examples)
 
 
 def prompt_hash(name):
-    source = CONTRACT + PROMPTS[name] + repr(ANSWER_FORMAT) + guide_text(name)
+    source = CONTRACT + PROMPTS[name] + repr(ANSWER_FORMAT) + guide_text(name) + examples_text(name)
     return hashlib.sha256(source.encode()).hexdigest()[:12]

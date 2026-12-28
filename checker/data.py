@@ -58,6 +58,20 @@ def load_gold(dataset, contract_ids, splits, gates):
     }
 
 
+def check_examples(examples, dataset, sets, gates):
+    """Examples must come from dev_examples, with the true label and the exact words."""
+    allowed = sets["dev_examples"]
+    gold = load_gold(dataset, allowed, sets, gates)
+    texts = {d["id"]: " ".join(d["text"].split()) for d in dataset["documents"]}
+    for rule, items in examples.items():
+        if not 2 <= len(items) <= 4:
+            raise ValueError(f"{rule} needs 2 to 4 examples")
+        for e in items:
+            c = e["contract_id"]
+            if c not in allowed or gold[c, rule] != e["label"] or e["passage"] not in texts[c]:
+                raise ValueError(f"Bad example: {rule}, contract {c}")
+
+
 def shingles(text, size=5):
     words = re.findall(r"\w+", text.lower())
     return {tuple(words[i : i + size]) for i in range(len(words) - size + 1)}
