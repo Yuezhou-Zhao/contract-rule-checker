@@ -400,3 +400,43 @@ Set: comparison. Runs: e2_run1, e2_run2, e2_run3. Decision: **keep**.
 | Correct answers sent to review | 27 of 2941 (0.9%) | pass |
 | Violation F1, points | +0.1 | pass |
 <!-- end -->
+
+## Confirmation: frozen v2 (2026-12-28)
+
+v2 was frozen in `freeze.json` before the first call. Final v2 means one run plus the quote check, and the results are the mean of 3 runs. This section reports v2 alone.
+
+The score is lower than on the comparison set, where the guide was chosen. nda-1 and nda-19 give many false alarms here too. They were known before the freeze and were not changed.
+
+- **nda-1:** the model reads a broad definition as proof that information needs no marking.
+- **nda-19:** the model reads a fixed time limit as proof that no duty continues. Labels for such clauses are not consistent.
+- **Quote check:** it sent 6 or 7 answers per run to review. Most of them were correct, and 2 per run were true violations.
+
+<!-- confirmation_scores -->
+Set: confirmation, 80 contracts. Mean violation F1: **78.5%** (95% interval 73.8% to 82.8%). With the quote check. Verdicts that changed between runs: 5.5%.
+
+| Run | F1 | Precision | Recall | Accuracy | Errors | Cost | Cost per check |
+|---|---|---|---|---|---|---|---|
+| confirmation_run1 | 78.4% | 69.7% | 89.7% | 88.9% | 0 | $0.194 | $0.00014 |
+| confirmation_run2 | 77.4% | 68.5% | 89.1% | 88.8% | 0 | $0.178 | $0.00013 |
+| confirmation_run3 | 79.7% | 72.0% | 89.1% | 89.3% | 0 | $0.177 | $0.00013 |
+
+| Rule | Violations | Missed, per run | False alarms, per run | Accuracy |
+|---|---|---|---|---|
+| nda-1 | 16 | 3, 3, 3 | 13, 14, 9 | 78.8% |
+| nda-2 | 54 | 5, 3, 4 | 6, 6, 6 | 84.6% |
+| nda-3 | 0 | 0, 0, 0 | 1, 1, 1 | 89.6% |
+| nda-4 | 0 | 0, 0, 0 | 0, 0, 0 | 91.2% |
+| nda-5 | 1 | 0, 0, 0 | 6, 5, 3 | 87.9% |
+| nda-7 | 27 | 3, 4, 5 | 7, 9, 11 | 77.5% |
+| nda-8 | 0 | 0, 0, 0 | 2, 1, 0 | 98.8% |
+| nda-10 | 1 | 1, 1, 1 | 1, 1, 0 | 86.7% |
+| nda-11 | 0 | 0, 0, 0 | 0, 0, 0 | 99.6% |
+| nda-12 | 0 | 0, 0, 0 | 0, 0, 0 | 95.4% |
+| nda-13 | 0 | 0, 0, 0 | 1, 1, 1 | 94.6% |
+| nda-15 | 0 | 0, 0, 0 | 0, 1, 0 | 95.0% |
+| nda-16 | 0 | 0, 0, 0 | 1, 0, 0 | 85.0% |
+| nda-17 | 13 | 3, 5, 3 | 4, 6, 5 | 86.7% |
+| nda-18 | 0 | 0, 0, 0 | 0, 0, 0 | 95.4% |
+| nda-19 | 1 | 0, 0, 0 | 11, 11, 11 | 77.1% |
+| nda-20 | 43 | 1, 1, 1 | 8, 8, 7 | 89.2% |
+<!-- end -->
