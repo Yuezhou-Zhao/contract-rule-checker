@@ -91,6 +91,12 @@ def build_messages(contract, question):
         {"type": "text", "text": question}]}]
 
 
+def is_flagged(error):
+    """True if the provider refused this prompt. It is saved as an error and not asked again."""
+    return isinstance(error, openai.BadRequestError) and (
+        getattr(error, "code", None) == "invalid_prompt" or "usage policy" in str(error))
+
+
 def is_retryable(error):
     if isinstance(error, openai.APIConnectionError):  # includes timeouts
         return True
@@ -121,6 +127,9 @@ def ask(api, ledger, step, model, contract, question, sleep=time.sleep):
             if not isinstance(error, openai.APIConnectionError) or never_sent(error):
                 ledger.settle(call_id, 0.0)
             out["error"] = type(error).__name__
+            if is_flagged(error):
+                out["error"] = "flagged"
+                return out
             if not is_retryable(error):
                 if isinstance(error, openai.APIStatusError):
                     raise  # a bad request or key fails for every call, so stop the run

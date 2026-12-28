@@ -15,6 +15,10 @@ def read_rows(path):
     return {(r["contract_id"], r["rule_id"]): r for r in rows}
 
 
+def needs_answer(row):
+    return row is None or (row["verdict"] == "error" and row["error"] != "flagged")
+
+
 def run(api, ledger, step, model, prompt_name, dataset, contract_ids, path, workers=20,
         rules=None):
     """Check all rules. Finished rows are skipped, so a stopped run can resume."""
@@ -26,7 +30,7 @@ def run(api, ledger, step, model, prompt_name, dataset, contract_ids, path, work
     rules = rules or sorted(dataset["labels"])
     todo = {}
     for c in contract_ids:
-        left = [r for r in rules if done.get((c, r), {}).get("verdict", "error") == "error"]
+        left = [r for r in rules if needs_answer(done.get((c, r)))]
         if left:
             todo[c] = left
     lock = threading.Lock()

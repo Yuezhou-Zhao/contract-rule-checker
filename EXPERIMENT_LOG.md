@@ -15,32 +15,33 @@ One contract. The first version got no cache hits, because this model caches onl
 ### Comparison set (reference for later changes)
 
 <!-- e1_scores -->
-Set: comparison, 100 contracts. Mean violation F1: **79.7%** (95% interval 75.8% to 83.3%). Verdicts that changed between runs: 5.6%.
+Set: comparison, 100 contracts. Mean violation F1: **79.7%** (95% interval 75.8% to 83.2%). Verdicts that changed between runs: 7.6%.
 
 | Run | F1 | Precision | Recall | Accuracy | Errors | Cost | Cost per check |
 |---|---|---|---|---|---|---|---|
 | e1_run1 | 80.8% | 76.8% | 85.1% | 87.2% | 0 | $0.236 | $0.00014 |
 | e1_run2 | 78.7% | 75.5% | 82.2% | 86.4% | 0 | $0.211 | $0.00012 |
+| e1_run3 | 79.5% | 74.2% | 85.6% | 86.6% | 0 | $0.239 | $0.00014 |
 
 | Rule | Violations | Missed, per run | False alarms, per run | Accuracy |
 |---|---|---|---|---|
-| nda-1 | 20 | 2, 1 | 5, 6 | 89.0% |
-| nda-2 | 79 | 0, 0 | 13, 14 | 86.5% |
-| nda-3 | 2 | 1, 1 | 1, 0 | 80.0% |
-| nda-4 | 0 | 0, 0 | 0, 0 | 94.5% |
-| nda-5 | 2 | 1, 1 | 6, 8 | 84.0% |
-| nda-7 | 23 | 2, 2 | 13, 14 | 78.5% |
-| nda-8 | 0 | 0, 0 | 0, 0 | 98.0% |
-| nda-10 | 1 | 0, 1 | 0, 0 | 79.5% |
-| nda-11 | 1 | 1, 1 | 0, 0 | 94.5% |
-| nda-12 | 0 | 0, 0 | 0, 0 | 94.5% |
-| nda-13 | 0 | 0, 0 | 0, 0 | 95.5% |
-| nda-15 | 0 | 0, 0 | 4, 3 | 89.0% |
-| nda-16 | 1 | 1, 1 | 0, 0 | 75.5% |
-| nda-17 | 21 | 10, 16 | 1, 1 | 70.5% |
-| nda-18 | 0 | 0, 0 | 0, 0 | 98.5% |
-| nda-19 | 3 | 3, 3 | 1, 1 | 84.5% |
-| nda-20 | 49 | 9, 9 | 8, 7 | 83.5% |
+| nda-1 | 20 | 2, 1, 1 | 5, 6, 7 | 89.0% |
+| nda-2 | 79 | 0, 0, 0 | 13, 14, 15 | 86.0% |
+| nda-3 | 2 | 1, 1, 1 | 1, 0, 0 | 80.3% |
+| nda-4 | 0 | 0, 0, 0 | 0, 0, 0 | 94.3% |
+| nda-5 | 2 | 1, 1, 0 | 6, 8, 8 | 84.7% |
+| nda-7 | 23 | 2, 2, 1 | 13, 14, 14 | 78.3% |
+| nda-8 | 0 | 0, 0, 0 | 0, 0, 0 | 98.3% |
+| nda-10 | 1 | 0, 1, 0 | 0, 0, 0 | 79.7% |
+| nda-11 | 1 | 1, 1, 0 | 0, 0, 0 | 94.7% |
+| nda-12 | 0 | 0, 0, 0 | 0, 0, 0 | 94.3% |
+| nda-13 | 0 | 0, 0, 0 | 0, 0, 0 | 96.0% |
+| nda-15 | 0 | 0, 0, 0 | 4, 3, 5 | 87.7% |
+| nda-16 | 1 | 1, 1, 1 | 0, 0, 0 | 76.3% |
+| nda-17 | 21 | 10, 16, 15 | 1, 1, 1 | 69.3% |
+| nda-18 | 0 | 0, 0, 0 | 0, 0, 0 | 98.3% |
+| nda-19 | 3 | 3, 3, 3 | 1, 1, 1 | 84.0% |
+| nda-20 | 49 | 9, 9, 7 | 8, 7, 9 | 83.7% |
 <!-- end -->
 
 ### Draft set (for reading errors only)
@@ -71,4 +72,114 @@ Set: dev_draft, 60 contracts. Mean violation F1: **82.4%** (95% interval 77.7% t
 | nda-18 | 0 | 0 | 0 | 93.3% |
 | nda-19 | 2 | 2 | 0 | 78.3% |
 | nda-20 | 23 | 5 | 4 | 85.0% |
+<!-- end -->
+
+## E2: decision guide per rule (2026-12-28)
+
+The only change from E1 is a short guide for each rule, added at the end of the prompt. The guides were written from the 120 dev-write contracts only. Two drafts ran on the draft set, and the one with the higher violation F1 (draft 2) was frozen before the comparison runs. The draft set scores are too optimistic, because the guides were written from its errors.
+
+One request in run 3 was refused by the provider as a possible policy violation, and the run stopped. The refused check had not been saved, so it was asked again when the run resumed, and it was answered. The prompt did not change. From then on, a refused prompt is saved as an error and is not asked again.
+
+### Decision: E2 against E1
+
+<!-- e2_vs_e1 -->
+Set: comparison. New: e2_run1, e2_run2, e2_run3. Old: e1_run1, e1_run2, e1_run3. Decision: **keep**.
+
+| Check | Result | |
+|---|---|---|
+| Violation F1, points | +3.4 (95% interval -0.0 to +6.9) | pass |
+| Bootstrap samples with a gain | 97.5% | pass |
+| Violation recall, points | +8.9 | pass |
+| Accuracy, points | +3.5 | pass |
+| Violation precision, points | -0.6 | not a check |
+<!-- end -->
+
+### Comparison set
+
+<!-- e2_scores -->
+Set: comparison, 100 contracts. Mean violation F1: **83.1%** (95% interval 79.3% to 86.5%). Verdicts that changed between runs: 3.9%.
+
+| Run | F1 | Precision | Recall | Accuracy | Errors | Cost | Cost per check |
+|---|---|---|---|---|---|---|---|
+| e2_run1 | 83.0% | 74.9% | 93.1% | 90.1% | 0 | $0.207 | $0.00012 |
+| e2_run2 | 83.0% | 74.2% | 94.1% | 90.2% | 0 | $0.203 | $0.00012 |
+| e2_run3 | 83.3% | 75.7% | 92.6% | 90.4% | 0 | $0.204 | $0.00012 |
+
+| Rule | Violations | Missed, per run | False alarms, per run | Accuracy |
+|---|---|---|---|---|
+| nda-1 | 20 | 2, 2, 2 | 16, 16, 12 | 80.3% |
+| nda-2 | 79 | 2, 2, 2 | 8, 9, 7 | 89.0% |
+| nda-3 | 2 | 1, 1, 1 | 1, 1, 1 | 91.0% |
+| nda-4 | 0 | 0, 0, 0 | 1, 0, 1 | 93.3% |
+| nda-5 | 2 | 0, 0, 0 | 4, 7, 5 | 89.0% |
+| nda-7 | 23 | 1, 2, 2 | 12, 10, 12 | 81.7% |
+| nda-8 | 0 | 0, 0, 0 | 0, 0, 0 | 99.3% |
+| nda-10 | 1 | 0, 0, 0 | 0, 1, 1 | 84.0% |
+| nda-11 | 1 | 1, 1, 0 | 0, 0, 0 | 97.3% |
+| nda-12 | 0 | 0, 0, 0 | 0, 0, 0 | 94.0% |
+| nda-13 | 0 | 0, 0, 0 | 0, 0, 0 | 95.3% |
+| nda-15 | 0 | 0, 0, 0 | 0, 0, 0 | 96.3% |
+| nda-16 | 1 | 1, 1, 1 | 0, 0, 0 | 90.0% |
+| nda-17 | 21 | 5, 3, 4 | 3, 3, 3 | 91.0% |
+| nda-18 | 0 | 0, 0, 0 | 0, 0, 0 | 92.3% |
+| nda-19 | 3 | 0, 0, 0 | 7, 8, 7 | 82.3% |
+| nda-20 | 49 | 1, 0, 3 | 11, 11, 11 | 87.7% |
+<!-- end -->
+
+### Draft 1 and draft 2 on the draft set
+
+<!-- e2_draft1_scores -->
+Set: dev_draft, 60 contracts. Mean violation F1: **84.8%** (95% interval 79.8% to 89.3%).
+
+| Run | F1 | Precision | Recall | Accuracy | Errors | Cost | Cost per check |
+|---|---|---|---|---|---|---|---|
+| e2_draft1 | 84.8% | 76.0% | 95.9% | 90.5% | 0 | $0.128 | $0.00013 |
+
+| Rule | Violations | Missed, per run | False alarms, per run | Accuracy |
+|---|---|---|---|---|
+| nda-1 | 19 | 0 | 12 | 76.7% |
+| nda-2 | 44 | 0 | 6 | 88.3% |
+| nda-3 | 0 | 0 | 0 | 90.0% |
+| nda-4 | 0 | 0 | 0 | 91.7% |
+| nda-5 | 4 | 0 | 3 | 91.7% |
+| nda-7 | 18 | 1 | 6 | 83.3% |
+| nda-8 | 0 | 0 | 0 | 96.7% |
+| nda-10 | 0 | 0 | 0 | 90.0% |
+| nda-11 | 0 | 0 | 0 | 95.0% |
+| nda-12 | 0 | 0 | 0 | 98.3% |
+| nda-13 | 0 | 0 | 0 | 93.3% |
+| nda-15 | 0 | 0 | 0 | 100.0% |
+| nda-16 | 0 | 0 | 0 | 96.7% |
+| nda-17 | 12 | 0 | 2 | 95.0% |
+| nda-18 | 0 | 0 | 0 | 90.0% |
+| nda-19 | 2 | 2 | 3 | 73.3% |
+| nda-20 | 23 | 2 | 5 | 88.3% |
+<!-- end -->
+
+<!-- e2_draft2_scores -->
+Set: dev_draft, 60 contracts. Mean violation F1: **86.1%** (95% interval 81.6% to 90.2%).
+
+| Run | F1 | Precision | Recall | Accuracy | Errors | Cost | Cost per check |
+|---|---|---|---|---|---|---|---|
+| e2_draft2 | 86.1% | 79.3% | 94.3% | 91.9% | 0 | $0.115 | $0.00011 |
+
+| Rule | Violations | Missed, per run | False alarms, per run | Accuracy |
+|---|---|---|---|---|
+| nda-1 | 19 | 0 | 6 | 88.3% |
+| nda-2 | 44 | 1 | 8 | 83.3% |
+| nda-3 | 0 | 0 | 0 | 91.7% |
+| nda-4 | 0 | 0 | 0 | 91.7% |
+| nda-5 | 4 | 1 | 1 | 95.0% |
+| nda-7 | 18 | 2 | 6 | 81.7% |
+| nda-8 | 0 | 0 | 0 | 98.3% |
+| nda-10 | 0 | 0 | 0 | 95.0% |
+| nda-11 | 0 | 0 | 0 | 93.3% |
+| nda-12 | 0 | 0 | 0 | 96.7% |
+| nda-13 | 0 | 0 | 0 | 95.0% |
+| nda-15 | 0 | 0 | 0 | 100.0% |
+| nda-16 | 0 | 0 | 0 | 96.7% |
+| nda-17 | 12 | 0 | 1 | 96.7% |
+| nda-18 | 0 | 0 | 0 | 90.0% |
+| nda-19 | 2 | 1 | 3 | 80.0% |
+| nda-20 | 23 | 2 | 5 | 88.3% |
 <!-- end -->

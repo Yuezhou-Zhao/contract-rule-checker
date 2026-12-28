@@ -5,7 +5,7 @@ import httpx2
 import openai
 import pytest
 
-from checker import client, data, pipeline, prompts
+from checker import cli, client, data, pipeline, prompts
 from checker.score import compare, keep_checks, score
 
 GATES = {"e5_decided": False, "config_frozen": False, "holdout_approved": False}
@@ -41,9 +41,9 @@ class FakeAPI:
 GOOD = json.dumps({"verdict": "violation", "quote": "x"})
 
 
-def api_error(kind, status):
+def api_error(kind, status, message="no"):
     request = httpx2.Request("POST", "http://test")
-    return kind("no", response=httpx2.Response(status, request=request), body=None)
+    return kind(message, response=httpx2.Response(status, request=request), body=None)
 
 
 def lost_connection(cause):
@@ -185,6 +185,24 @@ def test_bad_answer_is_asked_once_more_then_error(ledger):
 def test_bad_request_stops_the_run(ledger):
     with pytest.raises(openai.BadRequestError):
         ask(FakeAPI(api_error(openai.BadRequestError, 400)), ledger)
+
+
+def test_flagged_prompt_is_an_error_and_is_not_asked_again(ledger, tmp_path):
+    flagged = api_error(openai.BadRequestError, 400, "flagged ... violating our usage policy")
+    api, path = FakeAPI(flagged, GOOD), tmp_path / "run.jsonl"
+    args = (ledger, "e1", "gpt-6-luna", "simple", dataset(), [1], path)
+    rows = pipeline.run(api, *args)
+    assert sorted(r["verdict"] for r in rows.values()) == ["error", "violation", "violation"]
+    pipeline.run(api, *args)
+    assert len(api.prompts) == 3
+
+
+def test_incomplete_run_cannot_be_scored(tmp_path, monkeypatch):
+    monkeypatch.setattr(cli, "RUNS", tmp_path)
+    (tmp_path / "r.jsonl").write_text('{"contract_id": 1, "rule_id": "nda-1"}\n')
+    assert cli.load_run("r", {(1, "nda-1"): "violation"})
+    with pytest.raises(SystemExit):
+        cli.load_run("r", {(1, "nda-1"): "violation", (1, "nda-2"): "violation"})
 
 
 def test_run_resumes_and_puts_contract_first(ledger, tmp_path):

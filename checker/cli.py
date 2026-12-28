@@ -29,13 +29,22 @@ def cmd_run(args):
     print(f"{path.name}: {len(rows)} rows, {errors} errors. Ledger: {ledger.spent()}")
 
 
+def load_run(name, gold):
+    """Return the saved rows of a run. A run that stopped early cannot be scored."""
+    rows = read_rows(RUNS / f"{name}.jsonl")
+    missing = len(gold.keys() - rows.keys())
+    if missing:
+        raise SystemExit(f"{name} is not complete: {missing} checks are missing. Resume it first.")
+    return rows
+
+
 def cmd_score(args):
     """Score saved runs and write the result to runs/<out>.json."""
     sets = data.contract_sets()
     gold = data.load_gold(data.load_dataset(), sets[args.set], sets, data.read_json("gates.json"))
     runs, report = [], {"set": args.set, "contracts": len(sets[args.set]), "runs": {}}
     for name in args.names:
-        rows = read_rows(RUNS / f"{name}.jsonl")
+        rows = load_run(name, gold)
         runs.append({k: r["verdict"] for k, r in rows.items()})
         n = len(rows)
         latency = sorted(r["latency"] for r in rows.values())
@@ -65,7 +74,7 @@ def cmd_compare(args):
     """Compare two sets of saved runs and apply the rule for keeping a change."""
     sets = data.contract_sets()
     gold = data.load_gold(data.load_dataset(), sets[args.set], sets, data.read_json("gates.json"))
-    new, old = ([{k: r["verdict"] for k, r in read_rows(RUNS / f"{n}.jsonl").items()}
+    new, old = ([{k: r["verdict"] for k, r in load_run(n, gold).items()}
                  for n in names] for names in (args.new, args.old))
     result = compare(gold, new, old)
     checks = keep_checks(result)
