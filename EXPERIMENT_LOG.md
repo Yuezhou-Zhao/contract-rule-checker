@@ -183,3 +183,85 @@ Set: dev_draft, 60 contracts. Mean violation F1: **86.1%** (95% interval 81.6% t
 | nda-19 | 2 | 1 | 3 | 80.0% |
 | nda-20 | 23 | 2 | 5 | 88.3% |
 <!-- end -->
+
+## E3: labeled examples (2026-12-28)
+
+The only change from E2 is 3 or 4 labeled passages per rule, added after the guide. All passages come from the 60 dev_examples contracts, which are not used in any score. The code checks the source, label and exact words of each passage before a run. nda-2 has no compliant example, because the short compliant passages in dev_examples looked mislabeled. There was one draft, frozen before the runs.
+
+The examples did not help enough, so E2 stays the best version. The examples file stays in the repository as a record.
+
+### Decision: E3 against E2
+
+<!-- e3_vs_e2 -->
+Set: comparison. New: e3_run1, e3_run2, e3_run3. Old: e2_run1, e2_run2, e2_run3. Decision: **drop**.
+
+| Check | Result | |
+|---|---|---|
+| Violation F1, points | +0.1 (95% interval -1.4 to +1.6) | fail |
+| Bootstrap samples with a gain | 57.7% | fail |
+| Violation recall, points | +0.2 | pass |
+| Accuracy, points | +0.5 | pass |
+| Violation precision, points | +0.1 | not a check |
+<!-- end -->
+
+### Comparison set
+
+<!-- e3_scores -->
+Set: comparison, 100 contracts. Mean violation F1: **83.2%** (95% interval 79.4% to 86.8%). Verdicts that changed between runs: 3.8%.
+
+| Run | F1 | Precision | Recall | Accuracy | Errors | Cost | Cost per check |
+|---|---|---|---|---|---|---|---|
+| e3_run1 | 83.4% | 75.3% | 93.6% | 91.0% | 0 | $0.243 | $0.00014 |
+| e3_run2 | 83.9% | 75.7% | 94.1% | 91.0% | 0 | $0.239 | $0.00014 |
+| e3_run3 | 82.4% | 74.2% | 92.6% | 90.3% | 0 | $0.240 | $0.00014 |
+
+| Rule | Violations | Missed, per run | False alarms, per run | Accuracy |
+|---|---|---|---|---|
+| nda-1 | 20 | 1, 1, 2 | 15, 15, 17 | 79.3% |
+| nda-2 | 79 | 2, 2, 2 | 9, 9, 9 | 88.0% |
+| nda-3 | 2 | 1, 1, 1 | 1, 0, 0 | 91.7% |
+| nda-4 | 0 | 0, 0, 0 | 1, 0, 2 | 93.7% |
+| nda-5 | 2 | 1, 0, 1 | 5, 6, 6 | 87.7% |
+| nda-7 | 23 | 3, 2, 2 | 11, 11, 9 | 81.0% |
+| nda-8 | 0 | 0, 0, 0 | 0, 0, 0 | 99.3% |
+| nda-10 | 1 | 0, 0, 0 | 0, 0, 0 | 88.3% |
+| nda-11 | 1 | 0, 0, 1 | 0, 0, 0 | 97.7% |
+| nda-12 | 0 | 0, 0, 0 | 0, 0, 0 | 94.7% |
+| nda-13 | 0 | 0, 0, 0 | 0, 0, 0 | 96.3% |
+| nda-15 | 0 | 0, 0, 0 | 0, 0, 0 | 97.0% |
+| nda-16 | 1 | 1, 1, 1 | 1, 1, 0 | 91.0% |
+| nda-17 | 21 | 3, 4, 4 | 1, 1, 3 | 92.3% |
+| nda-18 | 0 | 0, 0, 0 | 0, 0, 0 | 93.0% |
+| nda-19 | 3 | 1, 1, 1 | 7, 8, 8 | 83.0% |
+| nda-20 | 49 | 0, 0, 0 | 11, 10, 11 | 89.0% |
+<!-- end -->
+
+### Draft set
+
+<!-- e3_draft1_scores -->
+Set: dev_draft, 60 contracts. Mean violation F1: **85.2%** (95% interval 81.3% to 89.0%).
+
+| Run | F1 | Precision | Recall | Accuracy | Errors | Cost | Cost per check |
+|---|---|---|---|---|---|---|---|
+| e3_draft1 | 85.2% | 77.7% | 94.3% | 91.2% | 0 | $0.136 | $0.00013 |
+
+| Rule | Violations | Missed, per run | False alarms, per run | Accuracy |
+|---|---|---|---|---|
+| nda-1 | 19 | 0 | 6 | 88.3% |
+| nda-2 | 44 | 0 | 8 | 86.7% |
+| nda-3 | 0 | 0 | 1 | 88.3% |
+| nda-4 | 0 | 0 | 0 | 96.7% |
+| nda-5 | 4 | 2 | 0 | 93.3% |
+| nda-7 | 18 | 1 | 6 | 83.3% |
+| nda-8 | 0 | 0 | 0 | 96.7% |
+| nda-10 | 0 | 0 | 0 | 90.0% |
+| nda-11 | 0 | 0 | 0 | 95.0% |
+| nda-12 | 0 | 0 | 0 | 96.7% |
+| nda-13 | 0 | 0 | 0 | 91.7% |
+| nda-15 | 0 | 0 | 0 | 100.0% |
+| nda-16 | 0 | 0 | 0 | 96.7% |
+| nda-17 | 12 | 1 | 2 | 91.7% |
+| nda-18 | 0 | 0 | 0 | 91.7% |
+| nda-19 | 2 | 1 | 5 | 75.0% |
+| nda-20 | 23 | 2 | 5 | 88.3% |
+<!-- end -->
