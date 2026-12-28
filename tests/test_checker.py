@@ -190,6 +190,20 @@ def test_reference_summary_has_totals_only():
         "output_tokens_mean"}
 
 
+def test_readme_table_marks_unclear_differences():
+    side = {"accuracy": 0.8, "f1": 0.8, "precision": 0.8, "recall": 0.8}
+    summary = {"sets": {"confirmation": {
+        "reference": {**side, "cost_per_contract": [0.010, 0.011]},
+        "v2_final": {**side, "cost_per_contract": 0.002},
+        "difference": {"accuracy": [0.05, 0.01, 0.09], "f1": [0.0, -0.04, 0.04],
+                       "precision": [0.0, -0.1, 0.1], "recall": [0.0, -0.1, 0.1]},
+        "cost_ratio": [0.2, 0.18]}}}
+    lines = cli.render_result(summary).splitlines()
+    assert "no clear difference" not in next(x for x in lines if x.startswith("| Accuracy"))
+    assert "no clear difference" in next(x for x in lines if x.startswith("| Violation F1"))
+    assert lines[-1].endswith("80% to 82% lower |")
+
+
 # Quotes
 
 TEXT = """3.1 The Recipient shall not copy any Confidential Infor-

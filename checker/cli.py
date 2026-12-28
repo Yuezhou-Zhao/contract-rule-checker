@@ -345,6 +345,57 @@ def render_rules(r):
     return "\n".join(lines)
 
 
+def render_headline(summary, quotes):
+    """The three results at the top of the README."""
+    pct = lambda x: f"{100 * x:.1f}%"
+    s = summary["sets"]["confirmation"]
+    old, new = s["reference"], s["v2_final"]
+    low, high = old["cost_per_contract"]
+    kinds = [f"{quotes['caught'][k]:,} of {quotes['damaged'][k]:,} {label}" for k, label in
+             (("number", "changed numbers"), ("negation", "removed negations"))]
+    return "\n".join([
+        f"- **Accuracy up from {pct(old['accuracy'])} to {pct(new['accuracy'])}** against the first "
+        "step of the auditor from my internship, run later on the same public contracts.",
+        f"- **About one fifth of the cost, with the same model:** "
+        f"${new['cost_per_contract']:.4f} per contract, down from ${low:.4f} to ${high:.4f}.",
+        f"- **A quote check without a model caught {100 * min(quotes['caught_share'].values()):.0f}% "
+        f"of damaged quotes:** {kinds[0]} and {kinds[1]}. This was measured on a separate set of "
+        "100 contracts."])
+
+
+def render_result(summary):
+    """The small confirmation table in the README."""
+    pct = lambda x: f"{100 * x:.1f}%"
+    pts = lambda x: f"{100 * x:+.1f}"
+    s = summary["sets"]["confirmation"]
+    old, new = s["reference"], s["v2_final"]
+    lines = ["| | Auditor, first step | v2 | Difference (95% interval) |", "|---|---|---|---|"]
+    for key, label in (("accuracy", "Accuracy"), ("f1", "Violation F1"),
+                       ("precision", "Violation precision"), ("recall", "Violation recall")):
+        d, low, high = s["difference"][key]
+        note = ", no clear difference" if low <= 0 <= high else ""
+        lines.append(f"| {label} | {pct(old[key])} | {pct(new[key])} | "
+                     f"{pts(d)} points ({pts(low)} to {pts(high)}){note} |")
+    low, high = old["cost_per_contract"]
+    cut = sorted(1 - r for r in s["cost_ratio"])
+    lines.append(f"| Cost per contract | ${low:.4f} to ${high:.4f} | "
+                 f"${new['cost_per_contract']:.4f} | {100 * cut[0]:.0f}% to {100 * cut[1]:.0f}% lower |")
+    return "\n".join(lines)
+
+
+EXAMPLE = ("confirmation_run1", (501, "nda-20"), "Receiving Party may retain some Confidential "
+           "Information even after the return or destruction of Confidential Information.")
+
+
+def render_example():
+    """One real answer, copied from a saved run."""
+    name, key, rule = EXAMPLE
+    row = read_rows(RUNS / f"{name}.jsonl")[key]
+    quote = " ".join(row["quote"].split())
+    return (f"> **Rule:** The contract should state that: {rule}\n>\n"
+            f"> **Verdict:** `{row['verdict']}`\n>\n> **Quote:** \"{quote}\"")
+
+
 def render_steps(reports):
     """One row per experiment on the comparison set."""
     pts = lambda x: f"{100 * x:+.1f}"
@@ -447,6 +498,7 @@ def cmd_log(args):
     """Refill every <!-- name --> ... <!-- end --> block in the log and README from runs/name.json.
 
     "rules:name" gives the table per rule, and "steps" gives the table of all experiments.
+    "headline", "result" and "example" are the parts of the README.
     """
     load = lambda name: json.loads((RUNS / f"{name}.json").read_text())
 
@@ -455,6 +507,12 @@ def cmd_log(args):
         if name == "steps":
             text = render_steps({n: load(n) for n in (
                 "e2_vs_e1", "e3_vs_e2", "e4_vs_e2", "e5_vs_e4", "e6_quotes")})
+        elif name == "headline":
+            text = render_headline(load("reference_summary"), load("e6_quotes"))
+        elif name == "result":
+            text = render_result(load("reference_summary"))
+        elif name == "example":
+            text = render_example()
         elif name.startswith("rules:"):
             text = render_rules(load(name.removeprefix("rules:")))
         else:
