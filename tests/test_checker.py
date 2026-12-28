@@ -136,6 +136,26 @@ def test_vote():
     assert (out["verdict"], out["quote"]) == ("needs_review", "")
 
 
+def test_escalate_changes_only_disagreements():
+    base = {"quote": "", "n_calls": 3, "input_tokens": 1, "cached_tokens": 0,
+            "output_tokens": 1, "cost": 0.1, "latency": 1.0}
+    voted = {(1, "nda-1"): {**base, "verdict": "compliant", "votes": ["compliant"] * 3},
+             (1, "nda-2"): {**base, "verdict": "compliant",
+                            "votes": ["compliant", "violation", "compliant"]}}
+    assert pipeline.disagreements(voted) == {(1, "nda-2")}
+    strong = {(1, "nda-2"): {**base, "verdict": "violation", "n_calls": 1, "requested_model": "s"}}
+    same, changed = pipeline.escalate(voted, strong)
+    assert same["verdict"] == "compliant" and "decided_by" not in same
+    assert (changed["verdict"], changed["n_calls"], changed["cost"]) == ("violation", 4, 0.2)
+
+
+def test_run_can_be_limited_to_some_checks(ledger, tmp_path):
+    api = FakeAPI(GOOD)
+    pipeline.run(api, ledger, "e1", "gpt-6-luna", "simple", dataset(), [1, 2],
+                 tmp_path / "r.jsonl", only={(1, "nda-2"), (2, "nda-3")})
+    assert len(api.prompts) == 2
+
+
 # Prompts
 
 def test_guides_cover_every_rule_and_only_add_text():

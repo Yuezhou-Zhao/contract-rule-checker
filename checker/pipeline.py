@@ -31,13 +31,36 @@ def vote(rows):
     return out
 
 
+def disagreements(voted):
+    """Return the checks where the runs did not all agree."""
+    return {k for k, r in voted.items() if len(set(r["votes"])) > 1}
+
+
+def escalate(voted, strong):
+    """Use the stronger model's answer where the runs disagreed, and the vote elsewhere."""
+    out = []
+    for key in sorted(voted):
+        row = dict(voted[key])
+        if key in disagreements({key: row}):
+            s = strong[key]
+            row.update(verdict=s["verdict"], quote=s["quote"], decided_by=s["requested_model"],
+                       latency=row["latency"] + s["latency"])
+            for k in ("n_calls", "input_tokens", "cached_tokens", "output_tokens", "cost"):
+                row[k] += s[k]
+        out.append(row)
+    return out
+
+
 def needs_answer(row):
     return row is None or (row["verdict"] == "error" and row["error"] != "flagged")
 
 
 def run(api, ledger, step, model, prompt_name, dataset, contract_ids, path, workers=20,
-        rules=None):
-    """Check all rules. Finished rows are skipped, so a stopped run can resume."""
+        rules=None, only=None):
+    """Check all rules, or only the given (contract, rule) pairs.
+
+    Finished rows are skipped, so a stopped run can resume.
+    """
     done = read_rows(path)
     phash = prompt_hash(prompt_name)
     if any(r["prompt_hash"] != phash or r["requested_model"] != model for r in done.values()):
@@ -46,7 +69,8 @@ def run(api, ledger, step, model, prompt_name, dataset, contract_ids, path, work
     rules = rules or sorted(dataset["labels"])
     todo = {}
     for c in contract_ids:
-        left = [r for r in rules if needs_answer(done.get((c, r)))]
+        left = [r for r in rules if needs_answer(done.get((c, r)))
+                and (only is None or (c, r) in only)]
         if left:
             todo[c] = left
     lock = threading.Lock()

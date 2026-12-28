@@ -6,7 +6,7 @@ from statistics import mean
 
 from . import data
 from .client import Ledger
-from .pipeline import read_rows, run, vote
+from .pipeline import disagreements, escalate, read_rows, run, vote
 from .score import compare, f1_interval, keep_checks, score, score_by_rule
 
 RUNS = data.ROOT / "runs"
@@ -28,8 +28,9 @@ def cmd_run(args):
     api = openai.OpenAI(max_retries=0, timeout=180)  # ask() does the retries, so all are counted
     ids = sets[args.set][: args.limit]
     path = RUNS / f"{args.name}.jsonl"
+    only = disagreements(read_rows(RUNS / f"{args.split_in}.jsonl")) if args.split_in else None
     rows = run(api, ledger, args.step, args.model, args.prompt, dataset, ids, path,
-               args.workers, args.rules)
+               args.workers, args.rules, only)
     errors = sum(r["verdict"] == "error" for r in rows.values())
     print(f"{path.name}: {len(rows)} rows, {errors} errors. Ledger: {ledger.spent()}")
 
@@ -85,6 +86,13 @@ def cmd_vote(args):
     split = sum(len(set(r["votes"])) > 1 for r in rows)
     review = sum(r["verdict"] == "needs_review" for r in rows)
     print(f"{len(rows)} checks, {split} without full agreement, {review} sent to review")
+
+
+def cmd_escalate(args):
+    """Put the stronger model's answers into a vote file. No API calls."""
+    rows = escalate(read_rows(RUNS / f"{args.vote}.jsonl"), read_rows(RUNS / f"{args.strong}.jsonl"))
+    (RUNS / f"{args.out}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    print(f"{len(rows)} checks, {sum('decided_by' in r for r in rows)} decided by the strong model")
 
 
 def cmd_compare(args):
@@ -170,6 +178,7 @@ def main():
     p.add_argument("--workers", type=int, default=20)
     p.add_argument("--limit", type=int, help="use only the first N contracts")
     p.add_argument("--rules", nargs="+")
+    p.add_argument("--split-in", help="only the checks where this vote file has no full agreement")
     p.set_defaults(func=cmd_run)
     p = sub.add_parser("score", help="score saved runs against the labels")
     p.add_argument("names", nargs="+")
@@ -180,6 +189,11 @@ def main():
     p.add_argument("runs", nargs="+")
     p.add_argument("--out", required=True)
     p.set_defaults(func=cmd_vote)
+    p = sub.add_parser("escalate", help="use the strong model where the runs disagreed")
+    p.add_argument("vote")
+    p.add_argument("strong")
+    p.add_argument("--out", required=True)
+    p.set_defaults(func=cmd_escalate)
     p = sub.add_parser("compare", help="compare runs and apply the rule for keeping a change")
     p.add_argument("--new", nargs="+", required=True)
     p.add_argument("--old", nargs="+", required=True)
