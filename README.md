@@ -23,12 +23,15 @@ uv run python -m checker.cli check examples/sample_nda.txt
 <!-- example -->
 ```text
 compliant      Limited use
-               > The Receiving Party shall use the Confidential Information only for the Purpose.
+               > The Receiving Party shall use the Confidential Information only for the
+                 Purpose.
 not_mentioned  No reverse engineering
 compliant      Return of confidential information
-               > When this Agreement ends, the Receiving Party shall return or destroy all Confidential Information and shall not keep any part of it.
+               > When this Agreement ends, the Receiving Party shall return or destroy
+                 all Confidential Information and shall not keep any part of it.
 violation      Permissible copy
-               > The Receiving Party shall not copy the Confidential Information in any form.
+               > The Receiving Party shall not copy the Confidential Information in any
+                 form.
 compliant      Survival of obligations
                > The duties in sections 2 and 3 continue for 3 years after it ends.
 

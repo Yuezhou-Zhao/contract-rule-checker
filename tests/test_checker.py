@@ -415,3 +415,11 @@ def test_check_reports_a_bad_file_in_one_line(tmp_path, monkeypatch):
         with pytest.raises(SystemExit) as stop:
             cli.main()
         assert stop.value.code == f"{message}: {path}"
+
+
+def test_check_output_wraps_long_quotes():
+    quote = "The Receiving Party shall not share any part of it. " * 6
+    row = {"rule": "Limited use", "verdict": "violation", "quote": quote, "review": False, "cost": 0}
+    lines = report.render_check([row]).splitlines()
+    assert max(map(len, lines)) <= report.WIDTH
+    assert " ".join(" ".join(lines[1:-2]).split()) == "> " + quote.strip()  # no word is lost

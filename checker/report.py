@@ -1,11 +1,13 @@
 """Turn saved results into text: the output of `check`, and the tables in the log and README."""
 import json
+import textwrap
 from statistics import mean
 
 from . import data, freeze
 from .client import PRICES
 
 RUNS = data.ROOT / "runs"
+WIDTH = 88  # longest line in the output of `check`
 AUDITOR_URL = "https://github.com/Yuezhou-Zhao/document-compliance-auditor"
 
 
@@ -14,7 +16,9 @@ def render_check(rows):
     for r in rows:
         lines.append(f"{r['verdict']:<14} {r['rule']}{'  [needs review]' if r['review'] else ''}")
         if r["quote"]:
-            lines.append(f"{'':<14} > {' '.join(r['quote'].split())}")
+            lines += textwrap.wrap(" ".join(r["quote"].split()), WIDTH, break_long_words=False,
+                                   break_on_hyphens=False, initial_indent=" " * 15 + "> ",
+                                   subsequent_indent=" " * 17)
     return "\n".join(lines + ["", f"{len(rows)} rules, {sum(r['review'] for r in rows)} for "
                               f"review, ${sum(r['cost'] for r in rows):.4f}"])
 
