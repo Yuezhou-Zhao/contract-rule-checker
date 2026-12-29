@@ -166,7 +166,8 @@ def test_freeze_blocks_changes(tmp_path, monkeypatch):
     freeze.check("comparison")  # not a locked set
     with pytest.raises(data.LockedSplit):
         freeze.check("confirmation")  # no freeze yet
-    (tmp_path / "freeze.json").write_text(json.dumps(freeze.current()))
+    (tmp_path / freeze.PATH).parent.mkdir()
+    (tmp_path / freeze.PATH).write_text(json.dumps(freeze.current()))
     freeze.check("confirmation", freeze.MODEL, freeze.PROMPT)
     freeze.check("confirmation", freeze.MODEL, "simple")  # the one exception
     for set_name, prompt in (("holdout", "simple"), ("confirmation", "guide_v1")):
@@ -343,7 +344,7 @@ def test_flagged_prompt_is_an_error_and_is_not_asked_again(ledger, tmp_path):
 
 
 def test_incomplete_run_cannot_be_scored(tmp_path, monkeypatch):
-    monkeypatch.setattr(cli, "RUNS", tmp_path)
+    monkeypatch.setattr(cli, "ANSWERS", tmp_path)
     (tmp_path / "r.jsonl").write_text('{"contract_id": 1, "rule_id": "nda-1"}\n')
     assert cli.load_run("r", {(1, "nda-1"): "violation"})
     with pytest.raises(SystemExit):

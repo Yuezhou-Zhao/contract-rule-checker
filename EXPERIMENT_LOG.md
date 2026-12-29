@@ -1,6 +1,6 @@
 # Experiment log
 
-The tables are filled by `python -m checker.cli log` from the score files in `runs/`. E1 is the simple prompt that later changes build on.
+The tables are filled by `python -m checker.cli log` from the score files in `runs/scores/`. E1 is the simple prompt that later changes build on.
 
 A change is kept only if, on the comparison set and averaged over runs, violation F1 rises by at least 2 points, at least 90% of bootstrap samples show a gain, violation recall falls by at most 2 points, and accuracy falls by at most 1 point.
 
@@ -403,7 +403,7 @@ Set: comparison. Runs: e2_run1, e2_run2, e2_run3. Decision: **keep**.
 
 ## Confirmation: frozen v2 (2026-12-28)
 
-v2 was frozen in `freeze.json` before the first call. Final v2 means one run plus the quote check, and the results are the mean of 3 runs. This section reports v2 alone.
+v2 was frozen in `records/freeze.json` before the first call. Final v2 means one run plus the quote check, and the results are the mean of 3 runs. This section reports v2 alone.
 
 The score is lower than on the comparison set, where the guide was chosen. nda-1 and nda-19 give many false alarms here too. They were known before the freeze and were not changed.
 
@@ -568,4 +568,4 @@ Only `train.json` of ContractNLI is used. The code checks it against the SHA-256
 | confirmation | 80 | check the frozen version |
 | holdout | 123 | not opened |
 
-`gates.json` locks the labels of later sets in code. `freeze.json` holds the hashes of the frozen version. Its commit hash is from before a change of the commit name and email; `commit_map.json` gives the new one. The answers and scores of v2 and E1 are in `runs/`. For the auditor, only totals are published.
+`records/gates.json` locks the labels of later sets in code. `records/freeze.json` holds the hashes of the frozen version. Its commit hash is from before a change of the commit name and email; `records/commit_map.json` gives the new one. The answers and scores of v2 and E1 are in `runs/`. For the auditor, only totals are published.

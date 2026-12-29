@@ -16,6 +16,7 @@ from .report import fill_block, render_check
 from .score import compare, f1_interval, keep_checks, score, score_by_rule
 
 RUNS = data.ROOT / "runs"
+ANSWERS, SCORES = RUNS / "answers", RUNS / "scores"
 # These steps have their limits here, because client.py is frozen.
 LIMITS = {**STEP_LIMITS, "e1_confirmation": 1.00, "check": 1.00}
 
@@ -27,7 +28,7 @@ def cmd_split(args):
 
 def cmd_freeze(args):
     freeze.write()
-    print((data.ROOT / "freeze.json").read_text())
+    print((data.ROOT / freeze.PATH).read_text())
 
 
 def check_text(api, ledger, text, rules):
@@ -72,12 +73,12 @@ def cmd_run(args):
     sets, dataset = data.contract_sets(), data.load_dataset()
     raw = examples_text(args.prompt)
     if raw:
-        data.check_examples(json.loads(raw), dataset, sets, data.read_json("gates.json"))
+        data.check_examples(json.loads(raw), dataset, sets, data.read_json("records/gates.json"))
     ledger = Ledger(RUNS / "ledger.sqlite", step_limits=LIMITS)
     api = openai.OpenAI(max_retries=0, timeout=180)  # ask() does the retries, so all are counted
     ids = sets[args.set][: args.limit]
-    path = RUNS / f"{args.name}.jsonl"
-    only = disagreements(read_rows(RUNS / f"{args.split_in}.jsonl")) if args.split_in else None
+    path = ANSWERS / f"{args.name}.jsonl"
+    only = disagreements(read_rows(ANSWERS / f"{args.split_in}.jsonl")) if args.split_in else None
     rows = run(api, ledger, args.step, args.model, args.prompt, dataset, ids, path,
                args.workers, args.rules, only)
     errors = sum(r["verdict"] == "error" for r in rows.values())
@@ -86,7 +87,7 @@ def cmd_run(args):
 
 def load_run(name, gold):
     """Return the saved rows of a run. A run that stopped early cannot be scored."""
-    rows = read_rows(RUNS / f"{name}.jsonl")
+    rows = read_rows(ANSWERS / f"{name}.jsonl")
     missing = len(gold.keys() - rows.keys())
     if missing:
         raise SystemExit(f"{name} is not complete: {missing} checks are missing. Resume it first.")
@@ -94,10 +95,10 @@ def load_run(name, gold):
 
 
 def cmd_score(args):
-    """Score saved runs and write the result to runs/<out>.json."""
+    """Score saved runs and write the result to runs/scores/<out>.json."""
     freeze.check(args.set)
     sets, dataset = data.contract_sets(), data.load_dataset()
-    gold = data.load_gold(dataset, sets[args.set], sets, data.read_json("gates.json"))
+    gold = data.load_gold(dataset, sets[args.set], sets, data.read_json("records/gates.json"))
     contracts = {d["id"]: Contract(d["text"]) for d in dataset["documents"]
                  if args.final and d["id"] in set(sets[args.set])}
     runs, report = [], {"final": args.final, "set": args.set, "contracts": len(sets[args.set]), "runs": {}}
@@ -125,17 +126,17 @@ def cmd_score(args):
     if len(runs) > 1:
         report["changed_between_runs"] = mean(
             len({v.get(k, "error") for v in runs}) > 1 for k in gold)
-    (RUNS / f"{args.out}.json").write_text(json.dumps(report, indent=1) + "\n")
+    (SCORES / f"{args.out}.json").write_text(json.dumps(report, indent=1) + "\n")
     print(json.dumps({k: v for k, v in report.items() if k != "runs"}, indent=1))
 
 
 def cmd_vote(args):
     """Join saved runs by majority vote. No API calls."""
-    runs = [read_rows(RUNS / f"{n}.jsonl") for n in args.runs]
+    runs = [read_rows(ANSWERS / f"{n}.jsonl") for n in args.runs]
     if any(r.keys() != runs[0].keys() for r in runs) or not runs[0]:
         raise SystemExit("The runs do not cover the same checks.")
     rows = [vote([r[k] for r in runs]) for k in sorted(runs[0])]
-    (RUNS / f"{args.out}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    (ANSWERS / f"{args.out}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     split = sum(len(set(r["votes"])) > 1 for r in rows)
     review = sum(r["verdict"] == "needs_review" for r in rows)
     print(f"{len(rows)} checks, {split} without full agreement, {review} sent to review")
@@ -143,8 +144,8 @@ def cmd_vote(args):
 
 def cmd_escalate(args):
     """Put the stronger model's answers into a vote file. No API calls."""
-    rows = escalate(read_rows(RUNS / f"{args.vote}.jsonl"), read_rows(RUNS / f"{args.strong}.jsonl"))
-    (RUNS / f"{args.out}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    rows = escalate(read_rows(ANSWERS / f"{args.vote}.jsonl"), read_rows(ANSWERS / f"{args.strong}.jsonl"))
+    (ANSWERS / f"{args.out}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     print(f"{len(rows)} checks, {sum('decided_by' in r for r in rows)} decided by the strong model")
 
 
@@ -155,7 +156,7 @@ def cmd_quotes(args):
     many of these the check catches.
     """
     sets, dataset = data.contract_sets(), data.load_dataset()
-    gold = data.load_gold(dataset, sets[args.set], sets, data.read_json("gates.json"))
+    gold = data.load_gold(dataset, sets[args.set], sets, data.read_json("records/gates.json"))
     wanted = {c for c, _ in gold}
     contracts = {d["id"]: Contract(d["text"]) for d in dataset["documents"] if d["id"] in wanted}
     old, new, reasons = [], [], Counter()
@@ -189,7 +190,7 @@ def cmd_quotes(args):
               "flag_reasons": dict(reasons), "f1_after": mean(score(gold, v)["f1"] for v in new),
               "recall_with_review": mean(score(gold, v)["recall_with_review"] for v in new),
               **result, "checks": checks, "keep": all(checks.values())}
-    (RUNS / f"{args.out}.json").write_text(json.dumps(report, indent=1) + "\n")
+    (SCORES / f"{args.out}.json").write_text(json.dumps(report, indent=1) + "\n")
     print(json.dumps(report, indent=1))
 
 
@@ -199,7 +200,7 @@ def cmd_gate(args):
     The result goes to private/, which is not in git.
     """
     freeze.check(args.set)
-    gates = data.read_json("gates.json")
+    gates = data.read_json("records/gates.json")
     if not gates["e5_decided"]:
         raise SystemExit("The reference must not be scored before E5 is decided.")
     sets, dataset = data.contract_sets(), data.load_dataset()
@@ -240,7 +241,7 @@ def cmd_versions(args):
     """Compare final v2 with E1 on one set. This reports a difference and decides nothing."""
     freeze.check(args.set)
     sets, dataset = data.contract_sets(), data.load_dataset()
-    gold = data.load_gold(dataset, sets[args.set], sets, data.read_json("gates.json"))
+    gold = data.load_gold(dataset, sets[args.set], sets, data.read_json("records/gates.json"))
     contracts = {d["id"]: Contract(d["text"]) for d in dataset["documents"]
                  if d["id"] in set(sets[args.set])}
     e1_rows, v2_rows = ([load_run(n, gold) for n in names] for names in (args.e1, args.v2))
@@ -266,7 +267,7 @@ def cmd_versions(args):
               "e1": side(e1, e1_rows), "v2_single": side(single, v2_rows),
               "v2_final": side(final, v2_rows), "difference": difference(final),
               "difference_single": difference(single)}
-    (RUNS / f"{args.out}.json").write_text(json.dumps(report, indent=1) + "\n")
+    (SCORES / f"{args.out}.json").write_text(json.dumps(report, indent=1) + "\n")
     print(json.dumps({k: v for k, v in report.items() if k.startswith("diff")}, indent=1))
 
 
@@ -291,7 +292,7 @@ def cmd_summary(args):
     report = {"kind": "summary", "sets": {}}
     for set_name, v2_name in (("comparison", "e2_run"), ("confirmation", "confirmation_run")):
         freeze.check(set_name)
-        gold = data.load_gold(dataset, sets[set_name], sets, data.read_json("gates.json"))
+        gold = data.load_gold(dataset, sets[set_name], sets, data.read_json("records/gates.json"))
         contracts = {d["id"]: Contract(d["text"]) for d in dataset["documents"]
                      if d["id"] in set(sets[set_name])}
         reference = read_rows(data.ROOT / f"baseline_{set_name}.jsonl")
@@ -316,21 +317,21 @@ def cmd_summary(args):
                            **{k: [d["change"][k], *d["change_intervals"][k]] for k in d["change"]}},
             "cost_ratio": [v2["cost_per_contract"] / c for c in old["cost_per_contract"]],
             "share_of_gap_from_output": sorted(saved / g for g in gaps)}
-    (RUNS / "reference_summary.json").write_text(json.dumps(report, indent=1) + "\n")
+    (SCORES / "reference_summary.json").write_text(json.dumps(report, indent=1) + "\n")
     print(json.dumps(report, indent=1))
 
 
 def cmd_compare(args):
     """Compare two sets of saved runs and apply the rule for keeping a change."""
     sets = data.contract_sets()
-    gold = data.load_gold(data.load_dataset(), sets[args.set], sets, data.read_json("gates.json"))
+    gold = data.load_gold(data.load_dataset(), sets[args.set], sets, data.read_json("records/gates.json"))
     new, old = ([{k: r["verdict"] for k, r in load_run(n, gold).items()}
                  for n in names] for names in (args.new, args.old))
     result = compare(gold, new, old)
     checks = keep_checks(result)
     report = {"set": args.set, "new": args.new, "old": args.old, **result,
               "checks": checks, "keep": all(checks.values())}
-    (RUNS / f"{args.out}.json").write_text(json.dumps(report, indent=1) + "\n")
+    (SCORES / f"{args.out}.json").write_text(json.dumps(report, indent=1) + "\n")
     print(json.dumps(report, indent=1))
 
 

@@ -105,7 +105,7 @@ uv run python -m checker.cli check examples/sample_nda.txt
 
 Use your own plain text file in place of the sample, which is an invented contract. Add `--json` for JSON output. All checks together stop at $1, a limit set in `checker/cli.py`.
 
-**Recompute the scores for free.** The model answers are saved in `runs/`, so this needs no API key. Download the data from the [ContractNLI](https://stanfordnlp.github.io/contract-nli/) page, then:
+**Recompute the scores for free.** The model answers are saved in `runs/answers/`, so this needs no API key. Download the data from the [ContractNLI](https://stanfordnlp.github.io/contract-nli/) page, then:
 
 ```bash
 unzip -j contract-nli.zip '*/train.json' -d data
@@ -120,11 +120,11 @@ uv run python -m checker.cli score confirmation_run1 confirmation_run2 confirmat
 |---|---|
 | `checker/` | the code: prompts, model calls, quote check, scoring, command line |
 | `rules/` | the 17 rules and the decision guide for each rule |
-| `runs/` | saved model answers and scores |
+| `runs/` | saved model answers and scores, see [runs/README.md](runs/README.md) |
 | `examples/` | an invented NDA to try |
 | `tests/` | tests, with no real model calls |
 | `splits.json`, `dev_split.json`, `comparison_ids.json` | which contract is in which data set |
-| `gates.json`, `freeze.json`, `commit_map.json` | label locks and the record of the frozen version |
+| `records/` | label locks and the record of the frozen version |
 
 ## Credit
 

@@ -150,8 +150,8 @@ EXAMPLE_RULES = ("nda-4", "nda-11", "nda-16", "nda-17", "nda-19")
 
 
 def render_example():
-    """Part of a real `check` output, from the answers saved in runs/check_sample.json."""
-    rows = json.loads((RUNS / "check_sample.json").read_text())
+    """Part of a real `check` output, from the answers saved in runs/answers/check_sample.json."""
+    rows = json.loads((RUNS / "answers" / "check_sample.json").read_text())
     total = render_check(rows).splitlines()[-1]
     shown = render_check([r for r in rows if r["rule_id"] in EXAMPLE_RULES]).splitlines()[:-1]
     return "\n".join(["```text", *shown, total, "```"])
@@ -242,13 +242,13 @@ def render(report):
 
 
 def fill_block(match):
-    """Return one <!-- name --> ... <!-- end --> block, filled from runs/name.json.
+    """Return one <!-- name --> ... <!-- end --> block, filled from runs/scores/name.json.
 
     "rules:name" gives the table per rule, and "steps" gives the table of all experiments.
     "headline", "result", "cost", "guide" and "example" are the parts of the README.
     """
     name = match[1]
-    load = lambda name: json.loads((RUNS / f"{name}.json").read_text())
+    load = lambda name: json.loads((RUNS / "scores" / f"{name}.json").read_text())
     if name == "steps":
         text = render_steps({n: load(n) for n in (
             "e2_vs_e1", "e3_vs_e2", "e4_vs_e2", "e5_vs_e4", "e6_quotes")})

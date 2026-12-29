@@ -13,6 +13,7 @@ FILES = ["checker/prompts.py", "checker/client.py", "checker/pipeline.py", "chec
 MODEL, PROMPT, RUNS = "gpt-6-luna", "guide_v2", 3
 # E1 may also run on confirmation, for one comparison added after the confirmation result.
 E1_PROMPT, E1_HASH = "simple", "74a40e6e708a"
+PATH = "records/freeze.json"
 LOCKED_SETS = ("confirmation", "holdout")
 
 
@@ -28,7 +29,7 @@ def current():
 
 def write():
     """Save the freeze with the hash of the commit that holds the frozen files."""
-    path = data.ROOT / "freeze.json"
+    path = data.ROOT / PATH
     if path.exists():
         raise FileExistsError("freeze.json already exists and must not change")
     git = lambda *a: subprocess.run(["git", *a], cwd=data.ROOT, capture_output=True, text=True,
@@ -42,7 +43,7 @@ def check(set_name, model=None, prompt=None):
     """Stop if a locked set is used with anything other than the frozen version."""
     if set_name not in LOCKED_SETS:
         return
-    path = data.ROOT / "freeze.json"
+    path = data.ROOT / PATH
     if not path.exists():
         raise data.LockedSplit(f"{set_name} needs a frozen version.")
     saved, now = json.loads(path.read_text()), current()
